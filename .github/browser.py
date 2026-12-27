@@ -24,6 +24,19 @@ def new(width=390,height=844,ent=None):
     return page
 def click(page,key):
     page.locator('[data-do="'+key+'"]:not([inert] *)').first.tap()
+def receipt(tab,mode):
+    import base64
+    click(tab,'poster')
+    img=tab.locator('.sharepic')
+    img.wait_for(state='visible',timeout=16000)
+    data=img.evaluate("""async e=>{await e.decode()
+        const c=document.createElement('canvas')
+        c.width=e.naturalWidth;c.height=e.naturalHeight
+        c.getContext('2d').drawImage(e,0,0)
+        return c.toDataURL().split(',')[1]}""")
+    (dest/('card-'+mode+'.png')).write_bytes(base64.b64decode(data))
+    snap(tab,'poster-'+mode)
+    click(tab,'back')
 def snap(page,name):
     page.wait_for_timeout(310)
     page.screenshot(path=dest/(name+'.png'), animations='disabled')
@@ -303,10 +316,7 @@ with sync_playwright() as p:
             assert page.locator('.collectible.claimed').count()==1
             snap(page,'stamps')
             click(page,'back')
-            click(page,'poster')
-            page.wait_for_selector('.sharepic')
-            snap(page,'poster')
-            click(page,'back')
+            receipt(page,'classic')
             click(page,'next')
             snap(page,'secondary')
             click(page,'pause')
@@ -324,6 +334,12 @@ with sync_playwright() as p:
             click(page,'rush')
             click(page,'rushNow')
             snap(page,'rush')
+            for _ in range(60):
+                page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>!want.includes(e.querySelector('img').alt))||list[0])?.click()}""")
+                if page.locator('.board.danger .free').count()==0 and page.locator('.board.danger').count():break
+                page.wait_for_timeout(58)
+            page.wait_for_selector('[data-do=poster]')
+            receipt(page,'rush')
             for w,h in [(320,568),(430,932),(1280,856)]:
                 tab=new(w,h)
                 snap(tab,'home'+str(w))
@@ -378,6 +394,8 @@ with sync_playwright() as p:
                     assert a==z
                     snap(host,'receipt-'+mode)
                     snap(friend,'receipt-guest-'+mode)
+                    receipt(host,mode)
+                    receipt(friend,mode+'-guest')
                     click(host,'rematch')
                     friend.wait_for_function("document.querySelector('[data-do=rematch]')?.textContent.includes('接受')")
                     click(friend,'rematch')
@@ -618,6 +636,9 @@ with sync_playwright() as p:
                 click(tab,'port-4')
                 click(tab,'play-201')
                 assert '高难' in tab.locator('.location').inner_text()
+                assert tab.evaluate("""()=>{const box=s=>document.querySelector(s).getBoundingClientRect()
+                    const badge=box('.location em'),title=box('.location strong')
+                    return badge.height<title.height*1.12 && box('.location').right<box('.meter img').left}"""),(w,h,'split header or collision')
                 snap(tab,'201-'+str(w)+'-'+str(h))
                 tab.close()
             print('PASS route jump, archive and safe areas')

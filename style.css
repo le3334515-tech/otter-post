@@ -397,10 +397,16 @@ body:after{opacity:.48}
 @media(max-aspect-ratio:43/90){.mascots{top:27%}}
 /* Orders sit in a brightly lit hatch, in front of shaded reserve stock. */
 .bar{margin-bottom:.35cqh}
+.bar .circle{margin-right:10cqw}
 .location{background:linear-gradient(#fffefa,#fff3c8);box-shadow:inset 0 .68cqw white,inset 0 -1cqw #efc772,0 .85cqw #bf7231,0 1.28cqw #153961;border-radius:4cqw;border-color:var(--ink);padding-inline:4cqw}
 .location:before,.location:after{position:absolute;content:"";width:1.3cqw;height:1.3cqw;top:42%;left:1.5cqw;background:#fd9f44;box-shadow:inset 0 .36cqw #bb6933;border-radius:50%}
 .location:after{left:auto;right:1.5cqw}
-.location em{background:linear-gradient(#ff763a,#ea293e);box-shadow:0 .5cqw #9c2737}
+.location strong,.location small{white-space:nowrap}
+.location strong{display:flex;align-items:center;justify-content:center}
+.location em{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;letter-spacing:.01em;line-height:1.45;background:linear-gradient(#ff763a,#ea293e);box-shadow:0 .5cqw #9c2737}
+.location.long{padding-inline:3.5cqw}
+.location.long strong{font-size:min(4.72cqw,2.67cqh);letter-spacing:.015em}
+.location.longer strong{font-size:min(4.08cqw,2.3cqh)}
 .board .meter{color:white;background:linear-gradient(#0f4473,#2172a8);box-shadow:inset 0 .7cqw #0e355e,0 .82cqw #215080;border:.5cqw solid #fff8dc}
 .board .meter.warning{color:#fffcac;background:#de3345}
 .actor .otter{width:94%;height:131%;position:absolute;bottom:-23%;filter:drop-shadow(0 .6cqw #fffce5)}
