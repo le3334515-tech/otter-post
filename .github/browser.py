@@ -23,7 +23,7 @@ def new(width=390,height=844,ent=None):
     page.evaluate('document.fonts.ready')
     return page
 def click(page,key):
-    page.locator('[data-do="'+key+'"]').first.tap()
+    page.locator('[data-do="'+key+'"]:not([inert] *)').first.tap()
 def snap(page,name):
     page.wait_for_timeout(310)
     page.screenshot(path=dest/(name+'.png'), animations='disabled')

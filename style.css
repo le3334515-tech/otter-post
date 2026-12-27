@@ -463,12 +463,12 @@ body:after{opacity:.48}
 .prop b{background:linear-gradient(#22d598,#0e9f69);border:.42cqw solid #13633e;right:-.5cqw;top:-.55cqw;color:#fff}
 #praise{display:grid;place-items:center;position:absolute;left:30%;width:70%;height:100%;top:0;pointer-events:none;z-index:9}
 .host.celebrate .dialogue{visibility:hidden}
-.prize{width:100%;height:100%;position:absolute;display:grid;place-items:center;isolation:isolate}
+.prize{width:100%;height:100%;position:absolute;display:grid;place-items:center;isolation:isolate;z-index:2}
 .sunflash,.shout,.shard,.crownWave{position:absolute}
 .sunflash{width:110%;height:115%;background:radial-gradient(ellipse,#fff8ab 0%,#fffab588 35%,transparent 71%);z-index:-1}
 .shout{width:66%;height:80%;z-index:3;filter:drop-shadow(0 1cqw .3cqw #06366452)}
 .tier-2 .shout{width:87%}
-.tier-3 .shout{width:98%}
+.tier-3 .shout{width:96%}
 .shard{width:5.4cqw;height:5.4cqw;z-index:0}
 .crownWave{width:100%;height:92%;filter:brightness(0) saturate(100%) invert(85%) sepia(85%) saturate(1598%) hue-rotate(323deg) drop-shadow(0 .8cqw #fc731f);animation:riseWater .81s cubic-bezier(.2,.83,.4,1) both;z-index:1}
 @keyframes riseWater{0%{transform:translateY(32%) scale(.25);opacity:0}36%{opacity:1}100%{transform:translateY(-6%) scale(1.07);opacity:.89}}
@@ -564,5 +564,14 @@ body:after{opacity:.48}
 @keyframes tiltUp{from{transform:rotate(-8deg)}to{transform:rotate(5deg) translateY(-2.8%)}}
 @keyframes uneasy{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg) translateY(2%)}}
 @keyframes teaBreak{0%,45%,88%,100%{transform:translateY(0)}57%,72%{transform:translateY(-9%)}65%{transform:translateY(-6%)}}
-#fx .drive{bottom:21%;filter:drop-shadow(0 .7cqw .35cqw #16324e4d)}
+#fx .drive{right:-23%;width:22cqw;height:min(13cqw,6.4cqh);filter:drop-shadow(0 .35cqw .23cqw #16324e4d);isolation:isolate;aspect-ratio:21/12;width:auto}
+.drive .van{width:100%;height:100%;animation:chassis .19s alternate infinite linear;object-fit:fill}
+.drive .tire{position:absolute;bottom:1%;width:19%;left:15%;animation:rolling .19s infinite linear}
+.drive .tire.t2{left:68%}
+.drive i{position:absolute;right:92%;width:32%;height:7%;top:42%;background:#fffce1;border-radius:30px;z-index:-1;animation:windline .24s infinite}
+.drive i:nth-of-type(2){width:53%;top:60%;animation-delay:-.08s}
+.drive i:last-child{width:25%;top:78%;animation-delay:-.16s}
+@keyframes rolling{to{transform:rotate(360deg)}}
+@keyframes chassis{to{transform:translateY(-4%) rotate(-2deg)}}
+@keyframes windline{from{scale:.2 1;opacity:0}50%{scale:1 1;opacity:1}to{translate:-70% 0;opacity:0}}
 #screen.reduced .mascots .toss{top:20%}
