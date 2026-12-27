@@ -565,6 +565,14 @@ with sync_playwright() as p:
             print('PASS settings, handoff menu, rapid taps, both second maps, hint and retries')
         if scenario=='coverage':
             snap(page,'home')
+            test=new(375,812,url+'#rescue')
+            test.wait_for_selector('.page-training')
+            snap(test,'rescue-link')
+            click(test,'practice')
+            test.locator('.cargo.guide').first.tap()
+            test.wait_for_selector('[data-do=tryRelay]')
+            assert test.locator('.sheet h2').inner_text()=='极限救场！'
+            test.close()
             click(page,'help')
             click(page,'practice')
             snap(page,'rescue-before')
