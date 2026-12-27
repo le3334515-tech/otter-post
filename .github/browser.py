@@ -27,6 +27,8 @@ def click(page,key):
 def snap(page,name):
     page.wait_for_timeout(310)
     page.screenshot(path=dest/(name+'.png'), animations='disabled')
+    ids=page.locator('[id]').evaluate_all("xs=>xs.map(x=>x.id)")
+    assert len(ids)==len(set(ids)),[key for key in ids if ids.count(key)>1]
     issues=page.evaluate("""()=>[...document.querySelectorAll('button,.slot,.ticket,#bubble,.meter,.inner,nav,.choices')].filter(x=>{const r=x.getBoundingClientRect();return (!x.closest('.inner')&&(r.bottom>innerHeight+1||r.top<0))||r.left< -1||r.right>innerWidth+1||x.scrollWidth>x.clientWidth+3&&x.className!=='counter'}).map(x=>[x.id||x.className,(x.textContent||'').slice(0,10)])""")
     print(name,'overflow',issues[:8],errors)
     frame=page.evaluate("""()=>{const rect=id=>{const x=document.querySelector(id)?.getBoundingClientRect();return x?[x.left,x.top,x.right,x.bottom]:null};return {stage:rect('#screen'),panel:rect('.sheet'),view:[innerWidth,innerHeight],scroll:[scrollX,scrollY],body:[...document.body.children].map(x=>x.tagName).slice(0,8)}}""")
@@ -87,6 +89,7 @@ with sync_playwright() as p:
                 }
                 AudioBufferSourceNode.prototype.start=function(when,offset,...rest){
                     if(this.loop){
+                        a.bgm=this
                         a.starts.push([when,offset-this.loopStart,this.loopEnd-this.loopStart,this.buffer.duration])
                         a.live++;a.max=Math.max(a.max,a.live)
                         this.addEventListener('ended',()=>a.live--)
@@ -237,9 +240,15 @@ with sync_playwright() as p:
             music()
             page.evaluate('meter.rec.start()')
             page.wait_for_timeout(770)
-            for i in range(11):
-                page.locator('.cargo.guide').first.tap()
+            # After the opening star, store three bottles, then clear them all.
+            for i,key in enumerate("10 21 01 02 01 11 12 20 22 00 02".split()):
+                click(page,'take-'+'-'.join(key))
                 page.wait_for_timeout(550 if i%3!=2 else 770)
+                if i in (4,5):
+                    assert page.locator('#tray .free').count()==(2 if i==4 else 5)
+                    rate=page.evaluate('meter.bgm.playbackRate.value')
+                    assert abs(rate-(1.035 if i==4 else 1))<.001,rate
+                    print('PASS tray tempo',rate)
             page.wait_for_selector('[data-do=next]')
             quiet('won')
             click(page,'next')
@@ -265,6 +274,7 @@ with sync_playwright() as p:
             click(page,'practice')
             music()
             page.wait_for_timeout(1480)
+            assert abs(page.evaluate('meter.bgm.playbackRate.value')-1.06)<.001
             page.locator('.cargo.guide').first.tap()
             page.wait_for_selector('[data-do=tryRelay]')
             page.wait_for_timeout(850)
@@ -439,9 +449,13 @@ with sync_playwright() as p:
             for i in range(20):
                 wrong()
                 if page.locator('#tray img').count(): break
+            stored=page.locator('#tray img').count()
+            assert stored>0
             click(page,'prop-3')
             click(page,'use-3')
             assert page.locator('#tray img').count()==0
+            expect(page.locator('#stored-count')).to_be_visible()
+            expect(page.locator('#stored-count')).to_have_text('× '+str(stored))
             snap(page,'bag')
             def fixture(done,revivals):
                 page.evaluate("""([done,revivals])=>{
@@ -464,6 +478,8 @@ with sync_playwright() as p:
             snap(page,'resumeFree')
             click(page,'resumeFree')
             assert page.locator('#tray img').count()==0
+            expect(page.locator('#stored-count')).to_have_text('× 5')
+            snap(page,'recovered')
             fixture(11,1)
             page.wait_for_selector('[data-do=resumeVideo]')
             snap(page,'resumeVideo')
@@ -585,6 +601,8 @@ with sync_playwright() as p:
             for w,h in [(320,568),(360,640),(390,844),(430,932),(375,812),(412,915),(393,852),(375,667),(768,1024),(844,390)]:
                 tab=new(w,h)
                 if w==393:tab.evaluate("""()=>{const s=document.documentElement.style;s.setProperty('--safe-top','56px');s.setProperty('--safe-bottom','34px')}""")
+                assert tab.evaluate("""()=>{const box=s=>document.querySelector(s).getBoundingClientRect()
+                    return box('.tag').bottom<box('.rider.first .head').top+2 && box('.mast').top>=box('.wallet').bottom-1}"""),(w,h,'mascot or wallet covered')
                 snap(tab,'home-'+str(w)+'-'+str(h))
                 click(tab,'classic')
                 snap(tab,'first-'+str(w)+'-'+str(h))

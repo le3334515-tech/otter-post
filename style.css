@@ -179,8 +179,8 @@ nav{width:98%;height:10%;display:flex;justify-content:space-around;align-items:c
 .tray-area{width:100%;background:linear-gradient(#fff4c5,#f6cc84);border-top:.8cqw solid #75472a;box-shadow:inset 0 1cqw 0 #fff8df;padding:.45cqh 4cqw 1cqh}
 .tray-info{display:flex;align-items:center;justify-content:space-between;gap:2cqw;color:#75412b;line-height:1.4;font-size:min(3.55cqw,2.05cqh);margin:0 .6cqw .52cqh}
 .tray-info b{letter-spacing:.1em}
-#bag{display:inline-flex;align-items:center;gap:1cqw}
-#bag img{height:5cqw}
+#stored-count{display:inline-flex;align-items:center;gap:.55cqw;white-space:nowrap}
+#stored-count img{height:5cqw}
 #tray{display:flex;gap:1.6cqw;justify-content:center}
 .slot{flex:1;height:min(7.6cqh,14.7cqw);background:#fffbeb;border:.6cqw solid #ad6e43;border-radius:2.7cqw;box-shadow:inset 0 .85cqw #d0a27355,0 .6cqw #fff5d7;display:grid;place-items:center;position:relative;font-size:7cqw}
 .slot img{width:90%;height:89%;position:absolute}
@@ -331,8 +331,8 @@ body:after{opacity:.48}
 .wallet .counter b{background:linear-gradient(#b3ff42,#23b966);box-shadow:0 .52cqw #16455b,inset 0 .5cqw #fff9;text-shadow:0 .4cqw #1c945c}
 .circle{background:radial-gradient(ellipse at 33% 13%,#fff,#fff6c4 58%,#ffc561 96%);box-shadow:inset 0 .7cqw white,inset 0 -.8cqw #fcc76b,0 .85cqw #935136,0 1.35cqw #153961,0 1.75cqw .75cqw #17446b38;border:.61cqw solid #153961}
 .wallet .circle{height:min(10.4cqw,5.6cqh);width:min(10.4cqw,5.6cqh)}
-.mast{position:absolute;top:max(8.6cqh,calc(var(--safe-top) + 5.8cqh));z-index:3;left:3.1%;width:93.8%;margin:0}
-.logo{max-height:14.8cqh;filter:drop-shadow(0 .93cqw 0 #10568b6e) drop-shadow(0 1cqw 1.6cqw #03439b54);transform:rotate(-4deg)}
+.mast{--start:max(8.6cqh,calc(var(--safe-top) + min(12.3cqw,6.3cqh)));position:absolute;top:var(--start);z-index:3;left:3.1%;width:93.8%;margin:0}
+.logo{height:clamp(9.5cqh,calc(22.65cqh - var(--start)),14.8cqh);filter:drop-shadow(0 .93cqw 0 #10568b6e) drop-shadow(0 1cqw 1.6cqw #03439b54);transform:rotate(-4deg)}
 .tag{background:linear-gradient(#2062a7,#183f7c);color:#fffcec;box-shadow:0 .65cqw #123262,0 1cqw 0 #e7ffff88;border:.5cqw solid #fffbce;transform:rotate(-2deg);margin-top:-1.75cqw;padding:.85cqw 4cqw;letter-spacing:.09em;white-space:nowrap}
 .mascots{width:100%;position:absolute;left:0;top:27%;height:29.1%;pointer-events:none;isolation:isolate}
 .otter{overflow:visible;display:block;pointer-events:none}
@@ -394,7 +394,7 @@ body:after{opacity:.48}
 .home nav{position:absolute;bottom:max(1.15cqh,var(--safe-bottom));left:5%;width:90%;height:9.4%;z-index:3}
 .home .navitem{color:#fffbee;font-size:min(3.8cqw,2.15cqh);text-shadow:0 .6cqw #63331d;-webkit-text-stroke:.95cqw #703927;paint-order:stroke fill}
 .home .navitem img{height:min(6cqh,13cqw);width:min(6cqh,13cqw);filter:drop-shadow(0 .55cqw 0 #fff0b5) drop-shadow(0 1.1cqw .3cqw #642a234c)}
-@media(max-aspect-ratio:43/90){.mast{top:max(9.6cqh,calc(var(--safe-top) + 6cqh))}.mascots{top:26.4%}}
+@media(max-aspect-ratio:43/90){.mascots{top:27%}}
 /* Orders sit in a brightly lit hatch, in front of shaded reserve stock. */
 .bar{margin-bottom:.35cqh}
 .location{background:linear-gradient(#fffefa,#fff3c8);box-shadow:inset 0 .68cqw white,inset 0 -1cqw #efc772,0 .85cqw #bf7231,0 1.28cqw #153961;border-radius:4cqw;border-color:var(--ink);padding-inline:4cqw}
@@ -453,7 +453,7 @@ body:after{opacity:.48}
 .tray-info .goal{background:#ffe1a1;border:.31cqw solid #d7883e;box-shadow:inset 0 .4cqw .2cqw #ffc868,0 .36cqw #fffde8;border-radius:5cqw;font-size:min(3.13cqw,1.81cqh);display:flex;align-items:center;justify-content:center;padding:0 2.15cqw 0 0;line-height:1.3;white-space:nowrap}
 .goal img{width:5.7cqw;height:min(5.45cqw,2.57cqh);margin-left:-1cqw;rotate:-13deg}
 .tray-info .earned{color:white;background:#08855f;border-color:#066864;box-shadow:inset 0 .25cqw #76e598}
-#bag:empty{display:none}
+#stored-count:empty{display:none}
 .slot{box-shadow:inset 0 1.1cqw #ac683a36,inset 0 1.65cqw .8cqw #77331f22,0 .65cqw #fffde5;background:linear-gradient(#f4deb1,#fff4de);border:.55cqw solid #a26536;border-radius:3.3cqw}
 .slot:not(.free){background:#e8fbff;border-color:#517fa8}
 #tools{background:url('./art/jetty.svg') center 58%/100% 95cqw;border-top:.57cqw solid #8f4a29;box-shadow:inset 0 .8cqw #ffde9a}
