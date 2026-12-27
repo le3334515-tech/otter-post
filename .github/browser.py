@@ -193,16 +193,91 @@ with sync_playwright() as p:
             click(page,'use-3')
             assert page.locator('#tray img').count()==0
             snap(page,'bag')
-            for key in ['resumeFree','resumeVideo']:
-                for i in range(60):
-                    wrong()
-                    if not page.locator('#tray .free').count():break
-                page.wait_for_selector('[data-do='+key+']')
-                snap(page,key)
-                click(page,key)
-                page.wait_for_selector('#tray .free',timeout=12000)
+            def fixture(done,revivals):
+                page.evaluate("""([done,revivals])=>{
+                    const k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k)),b=p.active
+                    const order=(type,id)=>({type,id,have:0,need:3})
+                    Object.assign(b,{done,shipped:done,revivals,total:16,actions:done*3+4,seq:done*3+4,bag:[],tray:[2,2,2,4,null],orders:[order(0,done),order(1,done+1)],queue:[2,3,4].map((t,i)=>order(t,done+i+2)),rows:[[[3,0,0],[0,3,3]],[[1,1,1]],[[4,4,null]]],locks:[0,0,0]})
+                    while(b.queue.length<14-done){
+                        let t=b.queue.length%5
+                        b.queue.push(order(t,done+2+b.queue.length))
+                        b.rows[1].push([t,t,t])
+                    }
+                    p.active=b
+                    localStorage.setItem(k,JSON.stringify(p))
+                }""",[done,revivals])
+                page.reload()
+                click(page,'classic')
+                click(page,'take-0-0')
+            fixture(2,0)
+            page.wait_for_selector('[data-do=resumeFree]')
+            snap(page,'resumeFree')
+            click(page,'resumeFree')
             assert page.locator('#tray img').count()==0
-            print('PASS props, energy, revive')
+            fixture(11,1)
+            page.wait_for_selector('[data-do=resumeVideo]')
+            snap(page,'resumeVideo')
+            click(page,'resumeVideo')
+            page.wait_for_selector('#tray .free',timeout=12000)
+            assert page.locator('#tray img').count()==0
+            fixture(3,1)
+            page.wait_for_selector('[data-do=retry]')
+            assert not page.locator('[data-do=resumeVideo]').count()
+            snap(page,'earlyLoss')
+            print('PASS props, energy, free first, video only near end')
+        if scenario=='balance':
+            def saved(tab):
+                return tab.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            click(page,'settings')
+            assert page.locator('[data-do^=toggle]').count()==4
+            assert '难度' not in page.locator('.sheet').inner_text()
+            snap(page,'settings')
+            click(page,'back')
+            click(page,'relay')
+            assert not page.locator('[data-do^=difficulty]').count()
+            assert '8 单' in page.locator('[data-do=local]').inner_text()
+            snap(page,'auto-relay')
+            click(page,'back')
+            click(page,'classic')
+            for i in range(12):
+                page.locator('.cargo.guide').first.tap()
+                if i==3:
+                    assert not page.locator('#tray img').count()
+                if i<11:assert saved(page)['active']['actions']==i+1
+            page.wait_for_selector('[data-do=next]')
+            click(page,'next')
+            assert len(saved(page)['active']['queue'])==16
+            page.wait_for_selector('.cargo.hint',timeout=8000)
+            snap(page,'help2')
+            page.locator('.cargo.hint').first.tap()
+            assert saved(page)['active']['actions']==1
+            click(page,'pause')
+            click(page,'restart')
+            assert len(saved(page)['active']['queue'])==18
+            for i in range(22):
+                good=page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];return (list.find(x=>want.includes(x.querySelector('img').alt))||list[0]).dataset.do}""")
+                click(page,good)
+                assert saved(page)['active']['actions']==i+1
+            snap(page,'combo')
+            click(page,'pause')
+            click(page,'exit')
+            page.evaluate("""()=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=9;p.cleared=8;p.active=null;localStorage.setItem(k,JSON.stringify(p))}""")
+            page.reload()
+            click(page,'classic')
+            snap(page,'peak9')
+            assert '高难' in page.locator('.location').inner_text()
+            for attempt in range(2):
+                for i in range(65):
+                    page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>!want.includes(e.querySelector('img').alt))||list[0])?.click()}""")
+                    if saved(page)['active'] is None:break
+                page.wait_for_selector('[data-do=resumeFree]')
+                assert not page.locator('[data-do=resumeVideo]').count()
+                click(page,'giveup')
+                click(page,'retry')
+                assert saved(page)['active']['losses']==attempt+1
+                assert saved(page)['active']['total']==20
+                snap(page,'retry'+str(attempt+1))
+            print('PASS settings, handoff menu, rapid taps, both second maps, hint and retries')
         if scenario=='coverage':
             snap(page,'home')
             click(page,'help')
