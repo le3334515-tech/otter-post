@@ -652,6 +652,39 @@ with sync_playwright() as p:
                 snap(tab,'201-'+str(w)+'-'+str(h))
                 tab.close()
             print('PASS route jump, archive and safe areas')
+        if scenario=='receipt-loop':
+            page.on('requestfailed',lambda r:print('Request failed',r.url,r.failure))
+            page.on('response',lambda r:print('HTTP',r.url,r.status) if r.status>=400 else None)
+            page.evaluate("""()=>{
+               window.trace=[]
+               for(const kind of ['pointerdown','click'])document.addEventListener(kind,e=>trace.push([kind,e.target.closest('button')?.dataset.do,e.target.tagName]),true)
+               new MutationObserver(()=>trace.push(['sheet',document.querySelector('.sheet')?.className,document.querySelector('#toast').textContent])).observe(document.querySelector('#shades'),{childList:true})
+            }""")
+            click(page,'classic')
+            solve(page)
+            failures=[]
+            for k in range(32):
+                click(page,'book')
+                page.wait_for_selector('.page-book')
+                if k==0:snap(page,'stamp-book')
+                click(page,'back')
+                page.wait_for_selector('.page-results')
+                if k%4:page.wait_for_timeout([0,35,125,275][k%4])
+                page.evaluate('window.trace.length=0')
+                click(page,'poster')
+                try:page.wait_for_selector('.sharepic',timeout=4500)
+                except Exception as e:
+                    print('Receipt attempt',k,'failed',page.evaluate('window.trace'))
+                    failures.append(k)
+                    snap(page,'miss-'+str(k))
+                    if page.locator('.page-results').count():continue
+                    raise
+                if k in (0,15,31):snap(page,'receipt-'+str(k))
+                click(page,'back')
+                page.wait_for_selector('.page-results')
+            print('Receipt attempts missed',failures)
+            assert not failures,failures
+            print('PASS 32 quick returns through the stamp book and sharing dialog')
         if scenario in ('webkit','marathon'):
             print('Engine',browser.browser_type.name,browser.version)
             page.set_default_timeout(12000)
