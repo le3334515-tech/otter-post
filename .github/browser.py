@@ -70,6 +70,71 @@ with sync_playwright() as p:
                 click(tab,'classic')
                 snap(tab,'board'+str(w))
                 tab.close()
+        if scenario in ('live','duel','relay'):
+            def paired(mode,codejoin=False):
+                global page
+                host=page
+                click(host,mode)
+                click(host,'create')
+                host.wait_for_selector('#roomCode')
+                code=host.locator('#roomCode').inner_text()
+                host.wait_for_function("document.querySelector('#network')?.textContent.includes('邀请')",timeout=20000)
+                snap(host,'lobby-'+mode)
+                friend=new(360,740,url+('#room='+code if not codejoin else ''))
+                if codejoin:
+                    click(friend,mode)
+                    click(friend,'join')
+                    friend.locator('input.code').fill(code.lower())
+                    click(friend,'enter')
+                try:
+                    for t in [host,friend]:t.wait_for_selector('[data-do="ready"]',timeout=18000)
+                    snap(friend,'ready-'+mode)
+                    for t in [host,friend]:click(t,'ready')
+                    for t in [host,friend]:
+                        t.wait_for_selector('.cargo')
+                        t.wait_for_function("!document.getElementById('clockin')",timeout=12000)
+                    snap(host,'host-'+mode)
+                    snap(friend,'friend-'+mode)
+                    if mode=='relay':
+                        assert not friend.locator('.cargo:enabled').count()
+                        for i in range(5):
+                            host.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>want.includes(e.querySelector('img').alt))||list[0]).click()}""")
+                            host.wait_for_timeout(110)
+                        friend.wait_for_selector('.cargo:enabled')
+                        assert not host.locator('.cargo:enabled').count()
+                        snap(friend,'myturn')
+                        assert host.locator('.storage').inner_text()==friend.locator('.storage').inner_text()
+                        assert host.locator('#orders').inner_text()==friend.locator('#orders').inner_text()
+                        click(friend,friend.locator('.cargo:enabled').first.get_attribute('data-do'))
+                    for i in range(40):
+                        if host.locator('[data-do="poster"]').count():break
+                        t=friend if mode=='relay' and not host.locator('.cargo:enabled').count() else host
+                        t.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>!want.includes(e.querySelector('img').alt))||list[0])?.click()}""")
+                        t.wait_for_timeout(190)
+                    for t in [host,friend]:t.wait_for_selector('[data-do="poster"]',timeout=16000)
+                    a=host.locator('.sheet h2').inner_text()
+                    z=friend.locator('.sheet h2').inner_text()
+                    print('MATCH',mode,a,z)
+                    assert a==z
+                    snap(host,'receipt-'+mode)
+                    snap(friend,'receipt-guest-'+mode)
+                    click(host,'rematch')
+                    friend.wait_for_function("document.querySelector('[data-do=rematch]')?.textContent.includes('接受')")
+                    click(friend,'rematch')
+                    for t in [host,friend]:
+                        t.wait_for_selector('#clockin')
+                        t.wait_for_selector('#clockin',state='detached')
+                        assert len(t.locator('.cargo').all())==9
+                    if mode=='relay':assert not host.locator('.cargo:enabled').count()
+                    snap(host,'rematch-'+mode)
+                    print('PASS '+mode)
+                finally:
+                    snap(host,'host-final-'+mode)
+                    snap(friend,'guest-final-'+mode)
+                    friend.close()
+            if scenario!='relay':paired('duel')
+            if scenario=='live':page=new()
+            if scenario!='duel':paired('relay',True)
         if errors:raise Exception(errors)
     finally:
         snap(page,'last')
