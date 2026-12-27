@@ -1,0 +1,43 @@
+name: Mobile playtest
+on:
+  workflow_dispatch:
+    inputs:
+      entry:
+        description: Game URL or local
+        type: string
+        required: true
+        default: local
+      scenario:
+        description: Test scenario
+        type: string
+        default: game
+      taps:
+        description: Touch coordinates
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare browser
+        run: |
+          python3 -m pip install -q playwright pillow
+          python3 -m playwright install --only-shell chromium > /tmp/install.log
+          sudo apt-get update -qq > /tmp/apt.log
+          sudo apt-get install -y -qq fonts-noto-cjk > /tmp/fonts.log
+      - name: Play
+        env:
+          ENTRY: ${{ inputs.entry }}
+          SCENARIO: ${{ inputs.scenario }}
+          TAPS: ${{ inputs.taps }}
+        run: python3 -u .github/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: captures/
+          retention-days: 1
