@@ -590,7 +590,7 @@ body:after{opacity:.48}
 .pickup b:nth-child(3){left:16%;top:-16%;scale:.78}
 .pickup b:nth-child(4){left:56%;top:80%;scale:.74}
 .sealBox{isolation:isolate;z-index:1;display:grid;place-items:center;perspective:36cqw;transform-origin:center;filter:drop-shadow(0 .65cqw .33cqw #622d2250)}
-#fx .gain{z-index:2}
+#fx .gain{z-index:2;font-size:min(4.25cqw,2.15cqh);line-height:1.2;color:white;background:linear-gradient(#10b982,#068360);border:.4cqw solid #fffbd2;box-shadow:0 .5cqw #135064;border-radius:4cqw;padding:.33cqw 2cqw;-webkit-text-stroke:0;text-shadow:0 .35cqw #12634c}
 .sealBox i,.sealBox b{position:absolute;inset:0 0 49%;background:linear-gradient(#ffedaf,#ffb249);box-shadow:inset 0 .7cqw #fff2bd;border:.46cqw solid #793721;border-radius:1.5cqw 1.5cqw 0 0;transform-origin:50% 0}
 .sealBox i:nth-child(2){inset:49% 0 0;transform-origin:50% 100%;background:linear-gradient(#fdbe63,#db7227);border-radius:0 0 1.5cqw 1.5cqw}
 .sealBox b{inset:39% 0 39%;border:0;border-radius:0;background:#ffeda4c9;box-shadow:inset 0 .35cqw #fffac58f;transform-origin:0 50%}

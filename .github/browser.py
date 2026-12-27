@@ -191,6 +191,7 @@ with sync_playwright() as p:
             page.locator('.guide').first.tap()
             page.wait_for_timeout(345)
             assert page.evaluate('meter.calls.length===6')
+            assert page.locator('#fx .gain').all_inner_texts()==['+6 秒']
             page.screenshot(path=dest/'rescue.png')
             page.wait_for_selector('[data-do=home]')
             click(page,'home')
@@ -621,6 +622,7 @@ with sync_playwright() as p:
             assert before==tab.locator('#time').inner_text()
             click(tab,'resume')
             tab.wait_for_selector('[data-do=rematch]',timeout=34000)
+            assert tab.locator('#time').inner_text()=='00:00'
             snap(tab,'timeout')
             print('PASS timer')
         if scenario=='routes':
@@ -712,9 +714,12 @@ with sync_playwright() as p:
                 assert int(page.locator('.strip div').nth(1).inner_text().split()[0]) >= [1000,2100][wave-2]
                 snap(page,'wave-'+str(wave))
                 click(page,'pause')
+                page.wait_for_selector('.page-pause')
                 clock=page.locator('#time').inner_text()
                 page.wait_for_timeout(1170)
-                assert page.locator('#time').inner_text()==clock
+                frozen=page.locator('#time').inner_text()
+                print('PAUSE',wave,clock,frozen)
+                assert frozen==clock,(wave,clock,frozen)
                 click(page,'resume')
             assert '校园' in page.locator('.location small').inner_text()
             print('PASS 63 rush taps, preserved totals, reset combo, transition to school and pause')
