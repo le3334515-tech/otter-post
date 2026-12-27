@@ -62,7 +62,7 @@ def fix_game_seed(page):
     }""")
 proof2="20 22 10 00 02 11 01 01 12 00 02 01 21 11 20 21 22 21 02 20 22 20 22 12 00 21 22 21 20 10 00 11 01 02 02 12 01 22 20 21 00 00 10 01 11 12 10 10 12 11 02 10 12 11".split()
 with sync_playwright() as p:
-    browser=p.chromium.launch(args=['--enable-unsafe-swiftshader'])
+    browser=p.webkit.launch() if scenario=='webkit' else p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
         if scenario in ('audio','praise'):
@@ -650,6 +650,85 @@ with sync_playwright() as p:
                 snap(tab,'201-'+str(w)+'-'+str(h))
                 tab.close()
             print('PASS route jump, archive and safe areas')
+        if scenario in ('webkit','marathon'):
+            print('Engine',browser.browser_type.name,browser.version)
+            page.set_default_timeout(12000)
+            page.wait_for_selector('[data-do=classic]')
+            page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
+            snap(page,'first-visit')
+            click(page,'settings')
+            assert page.locator('.switch').count()==4
+            assert '难度' not in page.locator('.inner').inner_text()
+            click(page,'back')
+            click(page,'classic')
+            def local_state():
+                return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            snap(page,'first-board')
+            for i in range(4):
+                page.locator('.cargo.guide').first.tap()
+                assert local_state()['active']['actions']==i+1
+                if i==2:assert page.locator('#tray img').count()==1
+            assert not page.locator('#tray img').count()
+            click(page,'pause')
+            click(page,'exit')
+            page.reload()
+            click(page,'classic')
+            assert local_state()['active']['actions']==4
+            for i in range(8):page.locator('.cargo.guide').first.tap()
+            page.wait_for_selector('[data-do=next]')
+            assert page.locator('.medals .lit').count()==3
+            snap(page,'complete')
+            receipt(page,'classic')
+            click(page,'home')
+            print('PASS single touch, save, reload, stars and receipt')
+            def take(keys):
+                for key in keys.split():
+                    click(page,'take-'+'-'.join(key))
+                    page.wait_for_timeout(65)
+            fix_game_seed(page)
+            click(page,'relay')
+            click(page,'local')
+            take('02 10 01 00 12')
+            assert '蓝方' in page.locator('.handoff').inner_text()
+            snap(page,'handoff')
+            take('22 21 20 11 00 02 01 22 00 10 20 01 02 21 21 22 20 11 12')
+            page.wait_for_selector('[data-do=rematch]')
+            assert local_state()['pairs']['local']['best']==1
+            snap(page,'together')
+            click(page,'rematch')
+            assert '蓝方' in page.locator('.handoff').inner_text()
+            assert '12' in page.locator('#tools').inner_text()
+            click(page,'pause')
+            click(page,'exit')
+            print('PASS relay victory and 12-order shift with new starter')
+            click(page,'rush')
+            click(page,'rushNow')
+            for wave,keys in enumerate(['20 02 00 01 10 11 21 22 12 22 20 00 21 02 10 01 11 20 01 12 10 12 11 00 21 22 02 10 12 11','21 11 20 22 12 10 00 01 22 02 02 21 00 01 20 02 22 20 00 01 00 02 01 10 21 12 11 10 12 11 10 12 11'],2):
+                take(keys)
+                page.wait_for_timeout(580)
+                assert '第 '+str(wave)+' 批' in page.locator('.location small').inner_text()
+                assert str([10,21][wave-2])+' 单' in page.locator('#tools').inner_text()
+                assert not page.locator('.hits').count()
+                assert int(page.locator('.strip div').nth(1).inner_text().split()[0]) >= [1000,2100][wave-2]
+                snap(page,'wave-'+str(wave))
+                click(page,'pause')
+                clock=page.locator('#time').inner_text()
+                page.wait_for_timeout(1170)
+                assert page.locator('#time').inner_text()==clock
+                click(page,'resume')
+            assert '校园' in page.locator('.location small').inner_text()
+            print('PASS 63 rush taps, preserved totals, reset combo, transition to school and pause')
+            click(page,'pause')
+            click(page,'exit')
+            before=local_state()['record']
+            click(page,'help')
+            click(page,'practice')
+            page.locator('.cargo.guide').first.tap()
+            page.wait_for_selector('[data-do=tryRelay]')
+            assert local_state()['record']==before
+            assert '极限救场' in page.locator('.sheet h2').inner_text()
+            snap(page,'rescue-complete')
+            print('PASS practice record isolation')
         if errors:raise Exception(errors)
     finally:
         snap(page,'last')

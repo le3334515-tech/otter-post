@@ -26,9 +26,15 @@ jobs:
       - name: Prepare browser
         run: |
           python3 -m pip install -q playwright pillow
-          python3 -m playwright install --only-shell chromium > /tmp/install.log
+          if [ "$PLAY_CASE" = webkit ]; then
+            python3 -m playwright install --with-deps webkit > /tmp/install.log
+          else
+            python3 -m playwright install --only-shell chromium > /tmp/install.log
+          fi
           sudo apt-get update -qq > /tmp/apt.log
           sudo apt-get install -y -qq fonts-noto-cjk > /tmp/fonts.log
+        env:
+          PLAY_CASE: ${{ inputs.scenario }}
       - name: Play
         env:
           ENTRY: ${{ inputs.entry }}
