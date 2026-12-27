@@ -37,6 +37,121 @@ with sync_playwright() as p:
     browser=p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
+        if scenario=='audio':
+            import base64
+            page.add_init_script("""(()=>{
+                const connect=AudioNode.prototype.connect, start=AudioBufferSourceNode.prototype.start
+                const a=window.meter={starts:[],live:0,max:0,peak:0,measurements:[],chunks:[]}
+                AudioNode.prototype.connect=function(to,...args){
+                    if(to===this.context.destination && !a.ctx){
+                        const ctx=a.ctx=this.context, analyser=ctx.createAnalyser()
+                        analyser.fftSize=4096
+                        connect.call(this,analyser)
+                        const output=ctx.createMediaStreamDestination()
+                        connect.call(this,output)
+                        a.rec=new MediaRecorder(output.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:160000})
+                        a.rec.ondataavailable=e=>a.chunks.push(e.data)
+                        const buf=new Float32Array(analyser.fftSize)
+                        a.sample=()=>{
+                            analyser.getFloatTimeDomainData(buf)
+                            let peak=0,energy=0
+                            for(const v of buf){peak=Math.max(peak,Math.abs(v));energy+=v*v}
+                            a.peak=Math.max(a.peak,peak)
+                            return Math.sqrt(energy/buf.length)
+                        }
+                        setInterval(()=>a.measurements.push([ctx.currentTime,a.sample()]),32)
+                    }
+                    return connect.call(this,to,...args)
+                }
+                AudioBufferSourceNode.prototype.start=function(when,offset,...rest){
+                    if(this.loop){
+                        a.starts.push([when,offset-this.loopStart,this.loopEnd-this.loopStart,this.buffer.duration])
+                        a.live++;a.max=Math.max(a.max,a.live)
+                        this.addEventListener('ended',()=>a.live--)
+                    }
+                    return start.call(this,when,offset,...rest)
+                }
+                a.recording=()=>new Promise(done=>{
+                    a.rec.onstop=()=>{
+                        const reader=new FileReader()
+                        reader.onload=()=>done(reader.result.split(',')[1])
+                        reader.readAsDataURL(new Blob(a.chunks))
+                    }
+                    a.rec.stop()
+                })
+            })()""")
+            page.reload()
+            def stats(label):
+                a=page.evaluate("""()=>({starts:meter.starts,live:meter.live,max:meter.max,peak:meter.peak,rms:meter.sample(),state:meter.ctx.state})""")
+                print(label,a)
+                return a
+            def quiet(label):
+                page.wait_for_timeout(740)
+                a=stats(label)
+                assert a['live']==0 and a['rms']<.0001,a
+            def music():
+                page.wait_for_function("meter.live===1 && meter.ctx.state==='running' && meter.sample()>.002",timeout=23000)
+            def option(key):
+                for k in ('pause','ingameSettings','toggle-'+key,'back','resume'):click(page,k)
+            click(page,'settings')
+            assert page.locator('[data-do^=toggle]').count()==4 and '难度' not in page.locator('.sheet').inner_text()
+            click(page,'back')
+            quiet('lobby')
+            click(page,'classic')
+            music()
+            page.wait_for_timeout(1200)
+            a=stats('on')
+            assert abs(a['starts'][0][2]-32*240/165)<.0001 and a['rms']>.001
+            click(page,'pause')
+            quiet('paused')
+            click(page,'resume')
+            music()
+            assert stats('continued')['starts'][-1][1]>1
+            option('music')
+            quiet('music off')
+            page.locator('.cargo.guide').first.tap()
+            page.wait_for_function("meter.measurements.slice(-8).some(([t,r])=>r>.001)",timeout=1200)
+            option('sound')
+            quiet('both off')
+            option('music')
+            music()
+            page.wait_for_timeout(600)
+            a=stats('music only')
+            assert a['rms']>.001
+            option('sound')
+            music()
+            page.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))}""")
+            page.wait_for_function("meter.ctx.state==='suspended'")
+            page.evaluate("""()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}""")
+            quiet('visible but paused')
+            click(page,'resume')
+            music()
+            page.evaluate('meter.rec.start()')
+            page.wait_for_timeout(770)
+            for i in range(11):
+                page.locator('.cargo.guide').first.tap()
+                page.wait_for_timeout(550 if i%3!=2 else 770)
+            page.wait_for_selector('[data-do=next]')
+            quiet('won')
+            click(page,'next')
+            music()
+            for i in range(15):
+                page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>want.includes(e.querySelector('img').alt))||list[0]).click()}""")
+                page.wait_for_timeout(355)
+            data=page.evaluate('meter.recording()')
+            (dest/'combo.webm').write_bytes(base64.b64decode(data))
+            snap(page,'combo-audio')
+            a=stats('combo')
+            assert a['max']==1 and a['peak']<1 and a['live']==1
+            page.wait_for_function("""()=>{let [start,offset,period]=meter.starts.at(-1);return meter.ctx.currentTime>start+period-offset+.55}""",timeout=51000)
+            seam=page.evaluate("""()=>{let [start,offset,period]=meter.starts.at(-1);return meter.measurements.filter(([t])=>Math.abs(t-start-period+offset)<.45)}""")
+            print('loop seam',seam)
+            assert len(seam)>5 and min(v for t,v in seam)>.0005
+            assert stats('looped')['live']==1
+            click(page,'pause')
+            click(page,'exit')
+            quiet('exit')
+            print('PASS actual output, pause, resume, toggles, background, combo, loop, exit')
         if scenario=='game':
             snap(page,'home')
             click(page,'classic')

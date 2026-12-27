@@ -1,3 +1,8 @@
+Shortcuts — Zane Little (2023)
+https://freemusicarchive.org/music/zane-little/digital-cocktail/shortcuts/
+CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Game edit: 32-bar loop, EQ, level adjustment and MP3 encoding.
+
 @fontsource-variable/noto-sans-sc
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
