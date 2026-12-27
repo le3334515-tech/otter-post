@@ -293,7 +293,8 @@ input.code::placeholder{font-size:4.5cqw;letter-spacing:0}
 @keyframes lean{0%{transform:scale(.8)}80%{transform:scale(1.12) rotate(18deg)}100%{transform:scale(1.05) rotate(12deg)}}
 @keyframes sip{50%,100%{translate:0 0}65%,85%{translate:0 -36%;rotate:-9deg}}
 @keyframes bead{0%{opacity:0;translate:-35% -40%}25%{opacity:1}100%{opacity:0;translate:60% 130%}}
-@keyframes pop{from{scale:.84;opacity:0}to{scale:1;opacity:1}}
+/* Keep all dialog hit targets in their final positions from the first frame. */
+@keyframes pop{from{opacity:.24}to{opacity:1}}
 @keyframes tumble{0%{translate:0 -180%;rotate:-24deg}60%{translate:0 0}80%{translate:0 -18%}100%{translate:0 0}}
 @container (min-aspect-ratio: 57/100){.bar .circle{height:9cqw;width:9cqw}.location{padding:.48cqh 2cqw}.mode-duel .host,.mode-relay .host{height:9.4cqh}.tray-area{padding-block:.45cqh .7cqh}#tools{padding-top:.67cqh}.slot{height:7.3cqh}.ticket{font-size:3.9cqw}.mode-relay #orders,.mode-duel #orders{height:13cqh}.strip{padding:.5cqh 1cqw}.cargo .item{width:77%}}
 @container (min-aspect-ratio: 68/100){.wallet .counter,.wallet .circle{scale:.8}.home .choices{gap:2cqh}.home .choices .btn{min-height:9.5cqw;padding:1cqw 1.5cqw}.mascots{height:18%}.host{height:8cqh}.prop{height:8.5cqh}.matchbar{padding-block:0!important}.matchbar .face{height:6cqw}.belt{height:2.3cqh}.tray-info{margin-bottom:0}.mode-duel #orders,.mode-relay #orders{height:12cqh}}
@@ -485,6 +486,11 @@ body:after{opacity:.48}
 .sheet>header{background:linear-gradient(175deg,#69eeff,#20b4ec 54%,#1092dd 55%,#1572cb);border-bottom:.8cqw solid #154674;box-shadow:inset 0 .8cqw #bbffff,inset 0 -1cqw #1480c4;color:white}
 .sheet h2{paint-order:stroke fill;-webkit-text-stroke:1.2cqw #133872;letter-spacing:.07em;text-shadow:0 .85cqw 0 #123466;color:#ffffeb}
 .sheet header .close{border-color:#852635;background:linear-gradient(#ff9c68,#ff5053)}
+.sheet header .close:after{content:"";position:absolute;inset:-1.4cqw;border-radius:50%}
+.sheet>header h2{animation:labelBounce .31s cubic-bezier(.2,.7,.34,1) both}
+.sheet .insignia{transform-origin:center 94%;animation:badgeBounce .37s cubic-bezier(.2,.72,.35,1) both}
+@keyframes labelBounce{from{scale:.83 .74}56%{scale:1.03 1.08}80%{scale:.995 .96}to{scale:1}}
+@keyframes badgeBounce{from{scale:.72 .59;opacity:.15}46%{scale:1.03 1.06;opacity:1}70%{scale:1.04 .94}to{scale:1}}
 .page-results .medals{height:min(10.6cqh,21cqw);display:flex;justify-content:center;align-items:center;gap:.5cqw;isolation:isolate;background:radial-gradient(ellipse,#fff09a,transparent 69%);margin:-.2cqh 0 -1cqh;z-index:2}
 .medals img{height:74%;rotate:-12deg;filter:drop-shadow(0 .65cqw #c17a2b)}
 .medals img:nth-child(2){height:100%;rotate:5deg;align-self:flex-start;translate:0 -9%;animation-delay:.18s}
@@ -610,7 +616,7 @@ body:after{opacity:.48}
 .page-settings .inner,.page-history .inner,.page-help .inner,.page-waiting .inner{gap:3.6cqw}
 .endLinks{width:100%;display:flex;gap:7cqw;justify-content:center;align-items:center;position:relative}
 .endLinks:before{content:"";height:4cqw;position:absolute;left:50%;width:1px;background:#dba360}
-.endLinks .quiet{padding:0 2cqw;color:#684125}
+.endLinks .quiet{padding:0 3.3cqw;min-height:max(9cqw,min(11.2cqw,5.2cqh));color:#684125}
 .bookLink{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:2cqw;background:linear-gradient(#fff8dc,#ffdf98);border-radius:3cqw;border:.51cqw solid #bc702f;box-shadow:inset 0 .65cqw #fff,0 .64cqw #8c532c;padding:.9cqw 3cqw;font-size:4.2cqw;color:#843f1d;line-height:1.2}
 .bookLink>img,.albumHead>img{width:9cqw;height:9cqw;rotate:-12deg}
 .bookLink span{margin-left:auto;font-size:3.7cqw}
