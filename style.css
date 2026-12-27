@@ -506,7 +506,7 @@ body:after{opacity:.48}
 .insignia .otter.pose-win{animation:surf 2.4s infinite}
 
 /* South-to-north route. Each island is the target for its own postcard. */
-.page-map .inner{gap:2.4cqw;padding:3.4cqw 4.2cqw 4.4cqw}
+.page-map .inner{gap:2cqw;padding:3cqw 4.2cqw 4cqw}
 .chart{width:100%;padding:1.7cqw 1.7cqw 1cqw;background:#1f9ede url('./art/chart.svg') center/100% 100%;aspect-ratio:4/5;display:flex;flex-direction:column-reverse;justify-content:center;border-radius:4.2cqw;border:.6cqw solid #184776;box-shadow:inset 0 .8cqw #0c346846,inset 0 -.7cqw #88e9fc,0 .6cqw #fff;isolation:isolate}
 .chart .port{width:100%;height:20%;gap:1.2cqw;display:flex;align-items:center;justify-content:flex-start;position:relative}
 .chart .port:nth-child(even){flex-direction:row-reverse}
@@ -536,7 +536,7 @@ body:after{opacity:.48}
 .level-grid .new small{color:#163651}
 .page-archives .level-grid{max-height:51cqh}
 @container(min-aspect-ratio:54/100){
- .page-map .chart{height:52cqh;aspect-ratio:auto}
+ .page-map .chart{height:48cqh;aspect-ratio:auto}
  .page-map .inner{padding-top:2.3cqw;gap:1.5cqw}
  .page-map .inner>.btn{min-height:10cqw}
  .page-map .collection img{width:6cqw}
@@ -575,3 +575,49 @@ body:after{opacity:.48}
 @keyframes chassis{to{transform:translateY(-4%) rotate(-2deg)}}
 @keyframes windline{from{scale:.2 1;opacity:0}50%{scale:1 1;opacity:1}to{translate:-70% 0;opacity:0}}
 #screen.reduced .mascots .toss{top:20%}
+
+.page-settings .paper,.page-history .paper,.page-friends .paper,.page-help .paper{border:.5cqw solid #8dc7df;border-radius:3.7cqw;box-shadow:0 .7cqw #acd9e6;background:linear-gradient(#fffefa,#f1fbff);padding:1.5cqw 3.1cqw}
+.page-settings .row,.page-history .row,.page-friends .row,.page-help .row{border-bottom-color:#abcad6;padding:2cqw 0}
+.page-settings .row>img{width:9cqw;height:9cqw}
+.page-settings .switch{display:flex;align-items:center;justify-content:flex-end;min-width:19cqw;min-height:9cqw;color:#fff;background:linear-gradient(#75909f,#416680);border:.5cqw solid #193a5c;padding-right:2cqw;box-shadow:inset 0 .6cqw 0 #08265432;font-size:3.2cqw;text-shadow:0 .35cqw #203b5f}
+.page-settings .switch:before{content:"";width:6.3cqw;height:6.3cqw;border-radius:50%;background:linear-gradient(145deg,#fff,#ffe7b8);box-shadow:inset 0 .7cqw #fff,0 .55cqw #15375984;position:absolute;left:.9cqw;top:.75cqw}
+.page-settings .switch.on{background:linear-gradient(#04c781,#0d9a6f);border-color:#12563f;padding-left:2cqw;justify-content:flex-start}
+.page-settings .switch.on:before{left:auto;right:.9cqw}
+.page-settings .inner,.page-history .inner,.page-help .inner,.page-waiting .inner{gap:3.6cqw}
+.endLinks{width:100%;display:flex;gap:7cqw;justify-content:center;align-items:center;position:relative}
+.endLinks:before{content:"";height:4cqw;position:absolute;left:50%;width:1px;background:#dba360}
+.endLinks .quiet{padding:0 2cqw;color:#684125}
+.bookLink{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:2cqw;background:linear-gradient(#fff8dc,#ffdf98);border-radius:3cqw;border:.51cqw solid #bc702f;box-shadow:inset 0 .65cqw #fff,0 .64cqw #8c532c;padding:.9cqw 3cqw;font-size:4.2cqw;color:#843f1d;line-height:1.2}
+.bookLink>img,.albumHead>img{width:9cqw;height:9cqw;rotate:-12deg}
+.bookLink span{margin-left:auto;font-size:3.7cqw}
+.bookLink b{font:900 6cqw Arial}
+.newStamp{animation:stampIn .5s .32s both cubic-bezier(.15,.87,.29,1.33);font-size:3.8cqw}
+.newStamp img{width:8cqw;height:8cqw}
+@keyframes stampIn{from{opacity:0;transform:translateY(-.7cqw) scale(1.15) rotate(-3deg)}to{opacity:1;transform:none}}
+.page-book .inner{padding:3.4cqw}
+.albumHead{display:flex;align-items:center;justify-content:center;gap:2cqw}
+.albumHead progress{accent-color:#ff9133;width:29cqw;height:5cqw}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:2.4cqw}
+.collectible{border:.45cqw solid #9bc8e5;border-radius:3.2cqw;padding:1.45cqw;background:linear-gradient(#ebf9ff,#d1e7f7);color:#24507b;display:flex;align-items:center;flex-direction:column;justify-content:space-between;gap:.56cqw;box-shadow:inset 0 .72cqw white,0 .56cqw #91bfd0}
+.collectible .postmark{width:19cqw;height:19cqw;position:relative;display:grid;place-items:center;border:.76cqw dotted #92aac5;border-radius:50%;background:#f7fcff}
+.collectible .postmark:after{content:"";inset:.6cqw;border-radius:50%;position:absolute;border:.28cqw solid #a4bdd6}
+.collectible img{width:72%;height:72%;filter:saturate(.36);opacity:.73}
+.collectible small{font-size:3.2cqw;color:#3e5878}
+.collectible b{min-width:13cqw;font-size:3.16cqw;padding:.35cqw 2.5cqw;border-radius:3cqw;background:#a7cce9;color:#184664}
+.collectible.claimed{border-color:#f5a337;background:linear-gradient(#fffceb,#ffe49f);color:#873b25;box-shadow:inset 0 .7cqw #fff,0 .52cqw #dd8229}
+.claimed .postmark{border-color:#dc5e2a;background:#fff9df}
+.claimed .postmark:after{border-color:#dc5e2a}
+.claimed .postmark img{filter:drop-shadow(0 .68cqw #d7995363);opacity:1}
+.claimed b{color:white;background:#bd4a21}
+.page-port:has([src*="port-4.svg"]) .postcard{background-position:5% 0}
+.page-results .stats{padding:1.8cqw .6cqw}
+@container(min-aspect-ratio:54/100){
+ .page-results .inner{padding-block:2.3cqw 3cqw;gap:1.82cqw}
+ .page-results .inner>.btn{min-height:10cqw}
+ .page-results .insignia{height:14cqh}
+ .page-results .medals{height:8.8cqh}
+ .page-results .newStamp{font-size:3.65cqw}
+ .page-results .newStamp img{width:6cqw;height:6cqw}
+ .page-map .inner .bookLink{padding-block:.7cqw;font-size:3.7cqw}
+ .page-map .inner .bookLink>img{width:6.4cqw;height:6.4cqw}
+}

@@ -284,8 +284,15 @@ with sync_playwright() as p:
             snap(page,'home')
             click(page,'classic')
             snap(page,'start')
+            assert '亮圈' in page.locator('#bubble').inner_text()
             solve(page)
             snap(page,'done')
+            assert page.locator('.medals .lit').count()==3
+            click(page,'book')
+            assert page.locator('.collectible').count()==12
+            assert page.locator('.collectible.claimed').count()==1
+            snap(page,'stamps')
+            click(page,'back')
             click(page,'poster')
             page.wait_for_selector('.sharepic')
             snap(page,'poster')
@@ -547,6 +554,9 @@ with sync_playwright() as p:
             click(page,'back')
             click(page,'history')
             assert '第一箱' in page.locator('.inner').inner_text()
+            click(page,'book')
+            assert page.locator('.collectible.claimed').count()==0
+            click(page,'back')
             click(page,'back')
             for level in [20,50,100,200]:
                 page.evaluate("""level=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=level;p.cleared=level-1;p.active=null;localStorage.setItem(k,JSON.stringify(p))}""",level)
@@ -571,6 +581,28 @@ with sync_playwright() as p:
             tab.wait_for_selector('[data-do=rematch]',timeout=34000)
             snap(tab,'timeout')
             print('PASS timer')
+        if scenario=='routes':
+            for w,h in [(320,568),(360,640),(390,844),(430,932),(375,812),(412,915),(393,852),(375,667),(768,1024),(844,390)]:
+                tab=new(w,h)
+                if w==393:tab.evaluate("""()=>{const s=document.documentElement.style;s.setProperty('--safe-top','56px');s.setProperty('--safe-bottom','34px')}""")
+                snap(tab,'home-'+str(w)+'-'+str(h))
+                click(tab,'classic')
+                snap(tab,'first-'+str(w)+'-'+str(h))
+                tab.evaluate("""()=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=202;p.cleared=201;p.active=null;p.coins=15850;p.stars={1:3,2:3,3:3,4:2,9:2,10:1};localStorage.setItem(k,JSON.stringify(p))}""")
+                tab.reload()
+                snap(tab,'late-'+str(w)+'-'+str(h))
+                click(tab,'map')
+                snap(tab,'chart-'+str(w)+'-'+str(h))
+                click(tab,'archives')
+                assert tab.locator('.level-grid button').count()==202
+                snap(tab,'stars-'+str(w)+'-'+str(h))
+                click(tab,'back')
+                click(tab,'port-4')
+                click(tab,'play-201')
+                assert '高难' in tab.locator('.location').inner_text()
+                snap(tab,'201-'+str(w)+'-'+str(h))
+                tab.close()
+            print('PASS route jump, archive and safe areas')
         if errors:raise Exception(errors)
     finally:
         snap(page,'last')
