@@ -29,6 +29,12 @@ def snap(page,name):
     page.screenshot(path=dest/(name+'.png'), animations='disabled')
     issues=page.evaluate("""()=>[...document.querySelectorAll('button,.slot,.ticket,#bubble,.meter,.inner,nav,.choices')].filter(x=>{const r=x.getBoundingClientRect();return (!x.closest('.inner')&&(r.bottom>innerHeight+1||r.top<0))||r.left< -1||r.right>innerWidth+1||x.scrollWidth>x.clientWidth+3&&x.className!=='counter'}).map(x=>[x.id||x.className,(x.textContent||'').slice(0,10)])""")
     print(name,'overflow',issues[:8],errors)
+    frame=page.evaluate("""()=>{const rect=id=>{const x=document.querySelector(id)?.getBoundingClientRect();return x?[x.left,x.top,x.right,x.bottom]:null};return {stage:rect('#screen'),panel:rect('.sheet'),view:[innerWidth,innerHeight],scroll:[scrollX,scrollY],body:[...document.body.children].map(x=>x.tagName).slice(0,8)}}""")
+    w,h=frame['view']
+    if name.startswith('lobby') or issues:print('Bounds',name,frame)
+    for box in (frame['stage'],frame['panel']):
+        if box and not (box[0]>=-1 and box[1]>=-1 and box[2]<=w+1 and box[3]<=h+1):
+            errors.append('bounds '+name+' '+str(frame))
 def solve(page):
     for _ in range(12):
         page.locator('.cargo.guide').first.tap()

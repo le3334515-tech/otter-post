@@ -3,7 +3,7 @@
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body,html{margin:0;width:100%;height:100%;overflow:hidden}
+body,html{margin:0;width:100%;height:100%;overflow:hidden;overflow:clip}
 body{background:#7ccce2;color:var(--ink);font-family:Post,"PingFang SC","Microsoft YaHei",sans-serif;font-weight:850;user-select:none;-webkit-user-select:none;overscroll-behavior:none;display:grid;place-items:center;isolation:isolate}
 body:before{content:"";position:fixed;inset:-25px;background:linear-gradient(#a7e9f2a8,#1489b87d),url('./art/bay.svg') center 32%/cover;filter:blur(10px);z-index:-2}
 body:after{content:"";position:fixed;inset:0;background-image:radial-gradient(#fff3 1.3px,transparent 1.4px);background-size:14px 14px;z-index:-1}
@@ -14,7 +14,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ea592c;outline-offse
 button:active:not(:disabled){translate:0 2px;scale:.97}
 img{object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
 p,h1,h2,h3{margin:0;line-height:1.5}
-#screen{width:min(100vw,59.4vh,560px);height:100vh;height:100dvh;max-height:1100px;position:relative;isolation:isolate;box-shadow:0 0 0 4px #fff8e4,0 0 0 7px #2b628f,0 16px 80px #10406480;container-type:size;overflow:hidden;background:#94e1f9;font-size:4cqw}
+#screen{width:min(100vw,59.4vh,560px);height:100vh;height:100dvh;max-height:1100px;position:fixed;inset:0;margin:auto;isolation:isolate;box-shadow:0 0 0 4px #fff8e4,0 0 0 7px #2b628f,0 16px 80px #10406480;container-type:size;overflow:hidden;overflow:clip;background:#94e1f9;font-size:4cqw}
 @supports(height:100dvh){#screen{width:min(100vw,59.4dvh,560px)}}
 @media (max-width:580px) and (orientation:portrait){#screen{width:100vw;max-height:none;box-shadow:none}}
 @media (min-width:960px) and (min-height:800px){#screen{height:97dvh;border-radius:28px}}
