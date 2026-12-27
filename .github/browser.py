@@ -121,8 +121,8 @@ with sync_playwright() as p:
                     click(host,'rematch')
                     friend.wait_for_function("document.querySelector('[data-do=rematch]')?.textContent.includes('接受')")
                     click(friend,'rematch')
+                    for t in [host,friend]:t.wait_for_selector('#clockin')
                     for t in [host,friend]:
-                        t.wait_for_selector('#clockin')
                         t.wait_for_selector('#clockin',state='detached')
                         assert len(t.locator('.cargo').all())==9
                     if mode=='relay':assert not host.locator('.cargo:enabled').count()
@@ -135,6 +135,74 @@ with sync_playwright() as p:
             if scenario!='relay':paired('duel')
             if scenario=='live':page=new()
             if scenario!='duel':paired('relay',True)
+        if scenario=='rewards':
+            click(page,'classic')
+            for i in range(12):
+                page.locator('.cargo.guide').first.tap()
+                if i==2:
+                    snap(page,'stored')
+                    assert page.locator('#tray img').count()==1
+                if i==3:
+                    snap(page,'autofill')
+                    assert page.locator('#tray img').count()==0
+            page.wait_for_selector('[data-do=bonus]')
+            click(page,'bonus')
+            page.wait_for_timeout(900)
+            snap(page,'playing')
+            page.wait_for_selector('[data-do=next]',timeout=11000)
+            assert page.locator('[data-do=bonus]').count()==0
+            click(page,'next')
+            click(page,'extra')
+            page.wait_for_timeout(600)
+            click(page,'back')
+            assert page.locator('.order').count()==2
+            click(page,'extra')
+            page.wait_for_selector('#orders.three',timeout=12000)
+            snap(page,'three')
+            click(page,'pause')
+            click(page,'exit')
+            click(page,'classic')
+            assert page.locator('.order').count()==3
+            click(page,'pause')
+            click(page,'exit')
+            print('PASS bonus, extra, persistence')
+            page.evaluate("""()=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=10;p.cleared=9;p.active=null;p.energy=0;localStorage.setItem(k,JSON.stringify(p))}""")
+            page.reload()
+            click(page,'classic')
+            click(page,'refill')
+            page.wait_for_selector('[data-do=classic]:not([inert])',timeout=12000)
+            page.wait_for_function("document.querySelector('#energy')?.textContent==='5/5'",timeout=12000)
+            click(page,'classic')
+            snap(page,'tools')
+            click(page,'prop-0')
+            click(page,'use-0')
+            assert page.locator('#tray .slot').count()==6
+            click(page,'prop-0')
+            click(page,'get-0')
+            page.wait_for_function("document.querySelectorAll('#tray .slot').length===7",timeout=11000)
+            click(page,'prop-1')
+            click(page,'use-1')
+            click(page,'prop-2')
+            click(page,'use-2')
+            def wrong():
+                page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>!want.includes(e.querySelector('img').alt))||list[0])?.click()}""")
+            for i in range(20):
+                wrong()
+                if page.locator('#tray img').count(): break
+            click(page,'prop-3')
+            click(page,'use-3')
+            assert page.locator('#tray img').count()==0
+            snap(page,'bag')
+            for key in ['resumeFree','resumeVideo']:
+                for i in range(60):
+                    wrong()
+                    if not page.locator('#tray .free').count():break
+                page.wait_for_selector('[data-do='+key+']')
+                snap(page,key)
+                click(page,key)
+                page.wait_for_selector('#tray .free',timeout=12000)
+            assert page.locator('#tray img').count()==0
+            print('PASS props, energy, revive')
         if errors:raise Exception(errors)
     finally:
         snap(page,'last')
