@@ -13,7 +13,8 @@ if url=='local':
     url='http://127.0.0.1:8123/'
 errors=[]
 def new(width=390,height=844,ent=None):
-    ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=width<700,has_touch=True,locale='zh-CN')
+    opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario=='praise' else {}
+    ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=width<700,has_touch=True,locale='zh-CN',**opt)
     page=ctx.new_page()
     page.set_default_timeout(7000)
     page.on('pageerror',lambda x: errors.append(str(x)[:250]))
@@ -33,15 +34,30 @@ def solve(page):
         page.locator('.cargo.guide').first.tap()
         page.wait_for_timeout(130)
     page.wait_for_selector('[data-do="poster"]')
+def fix_game_seed(page):
+    # Stable level-generation draw only. All UI interactions and rules are real.
+    page.evaluate("""()=>{const rand=crypto.getRandomValues.bind(crypto)
+       crypto.getRandomValues=x=>x instanceof Uint32Array&&x.length===1?x.fill(1):rand(x)
+    }""")
+proof2="20 22 10 00 02 11 01 01 12 00 02 01 21 11 20 21 22 21 02 20 22 20 22 12 00 21 22 21 20 10 00 11 01 02 02 12 01 22 20 21 00 00 10 01 11 12 10 10 12 11 02 10 12 11".split()
 with sync_playwright() as p:
     browser=p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
-        if scenario=='audio':
+        if scenario in ('audio','praise'):
             import base64
             page.add_init_script("""(()=>{
                 const connect=AudioNode.prototype.connect, start=AudioBufferSourceNode.prototype.start
-                const a=window.meter={starts:[],live:0,max:0,peak:0,measurements:[],chunks:[]}
+                const a=window.meter={starts:[],live:0,max:0,peak:0,measurements:[],chunks:[],calls:[],current:0,gains:[],clips:[]}
+                const target=AudioParam.prototype.setTargetAtTime
+                AudioParam.prototype.setTargetAtTime=function(val,t,tau){
+                    a.gains.push([val,t,tau])
+                    return target.call(this,val,t,tau)
+                }
+                const decode=AudioContext.prototype.decodeAudioData
+                AudioContext.prototype.decodeAudioData=function(data,ok,err){
+                    return decode.call(this,data,x=>{if(x.duration<3)a.clips.push(x.duration);ok(x)},err)
+                }
                 AudioNode.prototype.connect=function(to,...args){
                     if(to===this.context.destination && !a.ctx){
                         const ctx=a.ctx=this.context, analyser=ctx.createAnalyser()
@@ -68,6 +84,10 @@ with sync_playwright() as p:
                         a.starts.push([when,offset-this.loopStart,this.loopEnd-this.loopStart,this.buffer.duration])
                         a.live++;a.max=Math.max(a.max,a.live)
                         this.addEventListener('ended',()=>a.live--)
+                    }else{
+                        a.calls.push([when,this.buffer.duration,document.querySelector('#meter')?.textContent])
+                        a.current++
+                        this.addEventListener('ended',()=>a.current--)
                     }
                     return start.call(this,when,offset,...rest)
                 }
@@ -81,6 +101,89 @@ with sync_playwright() as p:
                 })
             })()""")
             page.reload()
+            fix_game_seed(page)
+        if scenario=='praise':
+            page.wait_for_timeout(640)
+            click(page,'settings')
+            click(page,'back')
+            page.wait_for_function('meter.clips.length===4',timeout=18000)
+            page.evaluate("""()=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=2;p.cleared=1;p.active=null;p.variant=0;localStorage.setItem(k,JSON.stringify(p))}""")
+            page.reload()
+            fix_game_seed(page)
+            click(page,'settings')
+            page.wait_for_function('meter.clips.length===4',timeout=18000)
+            click(page,'back')
+            page.wait_for_function('document.fonts.status==="loaded"')
+            page.wait_for_timeout(480)
+            page.evaluate('meter.rec.start()')
+            page.wait_for_timeout(1050)
+            click(page,'classic')
+            page.wait_for_function("meter.live===1 && meter.sample()>.002",timeout=20000)
+            page.wait_for_timeout(650)
+            milestones={6:'Good!',12:'Great!',21:'Amazing!',31:'Unbelievable!'}
+            for i,key in enumerate(proof2,1):
+                click(page,'take-'+'-'.join(key))
+                if i in milestones:
+                    page.wait_for_timeout(225)
+                    name=milestones[i]
+                    assert page.locator('#praise .shout').get_attribute('alt')==name
+                    assert page.locator('#praise .shout').evaluate('el=>el.complete && el.naturalWidth>150')
+                    assert page.locator('#praise').evaluate("e=>e.getBoundingClientRect().bottom<document.querySelector('.storage').getBoundingClientRect().top")
+                    page.screenshot(path=dest/('tier-'+name[:-1]+'.png'))
+                    print('PASS',i,name,page.evaluate('meter.calls.at(-1)'))
+                    page.wait_for_timeout(265 if i==31 else 124)
+                else:page.wait_for_timeout(285)
+            page.wait_for_selector('[data-do=next]')
+            page.wait_for_timeout(1180)
+            data=page.evaluate('meter.recording()')
+            (dest/'combo.webm').write_bytes(base64.b64decode(data))
+            a=page.evaluate("""()=>({calls:meter.calls,current:meter.current,peak:meter.peak,gains:meter.gains.filter(x=>x[0]===.42),resume:meter.gains.filter(x=>x[0]===1&&x[2]===.11)})""")
+            print('Output',a)
+            assert len(a['calls'])==5 and a['current']==0 and a['peak']<.94
+            assert len(a['gains'])==5 and len(a['resume'])==5
+            assert page.locator('.medals .lit').count()==3
+            snap(page,'second-done')
+            click(page,'home')
+            click(page,'settings')
+            click(page,'toggle-motion')
+            click(page,'toggle-sound')
+            click(page,'back')
+            click(page,'help')
+            click(page,'practice')
+            page.wait_for_timeout(440)
+            page.locator('.guide').first.tap()
+            page.wait_for_timeout(280)
+            assert page.locator('#praise .shout').get_attribute('alt')=='Unbelievable!'
+            assert not page.locator('.shard,#fx>*').count()
+            assert page.evaluate('meter.calls.length===5')
+            page.screenshot(path=dest/'muted.png')
+            page.wait_for_selector('[data-do=home]')
+            click(page,'home')
+            click(page,'settings')
+            click(page,'toggle-motion')
+            click(page,'toggle-sound')
+            click(page,'back')
+            click(page,'help')
+            click(page,'practice')
+            page.wait_for_timeout(1000)
+            page.locator('.guide').first.tap()
+            page.wait_for_timeout(345)
+            assert page.evaluate('meter.calls.length===6')
+            page.screenshot(path=dest/'rescue.png')
+            page.wait_for_selector('[data-do=home]')
+            click(page,'home')
+            page.evaluate("""()=>{let k='bay.post.game.v1',p=JSON.parse(localStorage.getItem(k));p.level=2;p.cleared=1;p.active=null;p.variant=0;localStorage.setItem(k,JSON.stringify(p))}""")
+            page.reload()
+            fix_game_seed(page)
+            click(page,'classic')
+            page.wait_for_function("meter.clips.length===4")
+            for k in proof2[:6]:click(page,'take-'+'-'.join(k))
+            page.wait_for_function('meter.current===1',timeout=1200)
+            click(page,'pause')
+            page.wait_for_timeout(150)
+            assert page.evaluate('meter.current===0 && meter.live===0')
+            print('PASS voice duck, toggle, low motion, rescue and pause')
+        if scenario=='audio':
             def stats(label):
                 a=page.evaluate("""()=>({starts:meter.starts,live:meter.live,max:meter.max,peak:meter.peak,rms:meter.sample(),state:meter.ctx.state})""")
                 print(label,a)
@@ -135,13 +238,14 @@ with sync_playwright() as p:
             quiet('won')
             click(page,'next')
             music()
-            for i in range(15):
-                page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>want.includes(e.querySelector('img').alt))||list[0]).click()}""")
+            for key in proof2[:15]:
+                click(page,'take-'+'-'.join(key))
                 page.wait_for_timeout(355)
             data=page.evaluate('meter.recording()')
             (dest/'combo.webm').write_bytes(base64.b64decode(data))
             snap(page,'combo-audio')
             a=stats('combo')
+            assert page.evaluate("meter.calls.length>=3")
             assert a['max']==1 and a['peak']<1 and a['live']==1
             page.wait_for_function("""()=>{let [start,offset,period]=meter.starts.at(-1);return meter.ctx.currentTime>start+period-offset+.55}""",timeout=51000)
             seam=page.evaluate("""()=>{let [start,offset,period]=meter.starts.at(-1);return meter.measurements.filter(([t])=>Math.abs(t-start-period+offset)<.45)}""")
@@ -359,6 +463,7 @@ with sync_playwright() as p:
             snap(page,'earlyLoss')
             print('PASS props, energy, free first, video only near end')
         if scenario=='balance':
+            fix_game_seed(page)
             def saved(tab):
                 return tab.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
             click(page,'settings')
@@ -424,6 +529,15 @@ with sync_playwright() as p:
             click(page,'home')
             click(page,'map')
             snap(page,'map')
+            assert page.locator('.port').count()==5
+            click(page,'port-4')
+            snap(page,'locked-port')
+            assert not page.locator('.level-grid button').count()
+            click(page,'map')
+            click(page,'port-0')
+            snap(page,'first-port')
+            assert page.locator('.level-grid button').count()==1
+            click(page,'map')
             click(page,'back')
             click(page,'history')
             assert '第一箱' in page.locator('.inner').inner_text()
@@ -437,6 +551,9 @@ with sync_playwright() as p:
             print('PASS rescue and stations')
             tab=new(320,568)
             snap(tab,'home320')
+            click(tab,'map')
+            snap(tab,'map320')
+            click(tab,'back')
             click(tab,'relay')
             click(tab,'local')
             snap(tab,'smallrelay')
@@ -452,4 +569,10 @@ with sync_playwright() as p:
     finally:
         snap(page,'last')
         print(errors)
+        if scenario=='praise':
+            ctx=page.context
+            vid=page.video
+            ctx.close()
+            vid.save_as(str(dest/'session.webm'))
+            vid.delete()
         browser.close()
