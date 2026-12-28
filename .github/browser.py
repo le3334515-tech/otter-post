@@ -875,6 +875,9 @@ with sync_playwright() as p:
             friend=new(360,740)
             pair=[host,friend]
             for t in pair:
+                if 'artloss' in scenario:
+                    t.route('**/art/cargo-*.webp',lambda r:r.abort())
+                    t.route('**/art/slot-guides.webp',lambda r:r.abort())
                 fix_game_seed(t)
                 t.evaluate("""mode=>{
                  window.pipes=[]
@@ -993,7 +996,16 @@ with sync_playwright() as p:
                     t.wait_for_function("!document.getElementById('clockin') && !document.querySelector('#app').inert",timeout=16000)
                     t.evaluate('watchTurns()')
                 print('Route',stage,[t.evaluate("""()=>[document.querySelector('#route')?.innerText,pipes.map(p=>[p.iceConnectionState,p.connectionState,p.signalingState]),directPackets]""") for t in pair])
-                if not stage:snap(host,'start-relay')
+                if not stage:
+                    snap(host,'start-relay')
+                    for t in pair:
+                        broken=t.evaluate("Array.from(document.querySelectorAll('.board img')).filter(i=>!i.naturalWidth).map(i=>i.src)")
+                        assert not broken,broken
+                    if 'artloss' in scenario:
+                        assert not host.locator('.cargo .baked').count()
+                    elif scenario=='handoff':
+                        assert host.locator('.cargo .baked').count()==9
+                        assert host.locator('.withGuides').count()==1
                 assert not pair[1-stage%2].locator('.cargo:enabled').count()
                 for n,cell in enumerate(route.split()):
                     i=(stage+n//5)%2
@@ -1011,6 +1023,11 @@ with sync_playwright() as p:
                         assert not t.locator('.cargo:enabled').count()
                         snap(friend,'received-relay')
                         snap(host,'sent-relay')
+                        if 'slow' in scenario:
+                            click(host,'pause')
+                            host.wait_for_function("document.querySelector('.page-pause')?.innerText.includes('本局交棒已停表')")
+                            snap(host,'wait-accounted')
+                            click(host,'resume')
                     if scenario.startswith('handoff-cut') and n==12 and not stage:
                         print('Closing path mid-turn',host.evaluate("pipes.map(x=>x.connectionState)"))
                         host.evaluate('pipes.forEach(x=>x.close())')

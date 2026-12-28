@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=986d392bac') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=154dd5b24e') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=5cdebd22de') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=d6665dad59') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -439,7 +439,9 @@ body:after{opacity:.48}
 #orders .last-item .cardboard{filter:drop-shadow(0 0 .8cqw #ffffac)}
 #orders.busy0 #o0 .carton,#orders.busy1 #o1 .carton,#orders.busy2 #o2 .carton{visibility:hidden}
 #orders .extra{border:.6cqw dashed #864225;background:#ffe0a4;box-shadow:inset 0 1.2cqw #e29e5f72;border-radius:2.4cqw}
-.belt{position:relative;background:repeating-linear-gradient(113deg,#1c4c6d 0 3.2cqw,#377d9e 3.2cqw 6.4cqw);border-block:.59cqw solid #163354;box-shadow:inset 0 .45cqw #78e7ff,inset 0 -.6cqw #112f5480;height:min(2.42cqh,4.8cqw);flex-shrink:0;animation:sortingBelt 3s linear infinite}
+.belt{position:relative;background:#1c4c6d;overflow:hidden;border-block:.59cqw solid #163354;box-shadow:inset 0 .45cqw #78e7ff,inset 0 -.6cqw #112f5480;height:min(2.42cqh,4.8cqw);flex-shrink:0}
+.belt>i{position:absolute;inset:0 0 0 -21cqw;background:repeating-linear-gradient(113deg,#1c4c6d 0 3.2cqw,#377d9e 3.2cqw 6.4cqw);box-shadow:inherit;animation:sortingBelt 3s linear infinite;will-change:transform}
+.belt:before,.belt:after{z-index:1}
 .belt:before,.belt:after{position:absolute;content:"";top:50%;width:min(2.3cqw,1.15cqh);aspect-ratio:1;border-radius:50%;transform:translateY(-50%);background:radial-gradient(circle,#1b3f66 18%,#cff4fb 25%,#6ea9be 68%);border:.32cqw solid #13324c;left:1.2%}
 .belt:after{left:auto;right:1.2%}
 .storage{padding:.6cqh 0 .5cqh;gap:.28cqh;background:linear-gradient(90deg,#183c64 0 1%,#76b7e3 1.2% 2%,#29668e 2% 3.2%,transparent 3.3% 96.7%,#29668e 96.8% 98%,#76b7e3 98% 98.8%,#183c64 99%),linear-gradient(var(--edge),var(--rail));box-shadow:inset 0 1cqw 2.6cqw #022654ab}
@@ -621,9 +623,18 @@ body:after{opacity:.48}
 #fx .drive{z-index:1}
 #fx>.item{z-index:1}
 #fx .gain{z-index:2;font-size:min(4.25cqw,2.15cqh);line-height:1.2;color:white;background:linear-gradient(#10b982,#068360);border:.4cqw solid #fffbd2;box-shadow:0 .5cqw #135064;border-radius:4cqw;padding:.33cqw 2cqw;-webkit-text-stroke:0;text-shadow:0 .35cqw #12634c}
-.board.speedy .belt{animation-duration:1.6s}
-.board.rapid .belt{animation-duration:.52s}
-@keyframes sortingBelt{to{background-position:20.858cqw 0}}
+.board.speedy .belt>i{animation-duration:1.6s}
+.board.rapid .belt>i{animation-duration:.52s}
+@keyframes sortingBelt{from{transform:translate3d(0,0,0)}to{transform:translate3d(20.858cqw,0,0)}}
+/* Keep the linework on networked boards without filtering every mobile frame. */
+@media(max-width:580px) and (orientation:portrait){body:before,body:after{display:none}}
+.rack .cargo img.baked,.board:is(.mode-relay,.mode-duel) :is(.backline .shadow img,.ticket img,.carton,.cardboard,.actor .otter,.packed .item,.shout),
+#screen:has(.mode-relay,.mode-duel) #fx :is(.dispatch,.packed .item,.aircheck){filter:none!important}
+.board.withGuides:is(.mode-relay,.mode-duel) .inside[style] .packed:not(.filled) .item{visibility:hidden}
+.board.withGuides:is(.mode-relay,.mode-duel) .inside[style] .packed:not(.filled):after{content:"";position:absolute;bottom:1%;height:95%;aspect-ratio:1;background:url('./art/slot-guides.webp') var(--silhouette) 50% /600% 100% no-repeat;opacity:.4}
+.board:is(.mode-relay,.mode-duel) .rack .backline .shadow img{opacity:.79}
+.board:is(.mode-relay,.mode-duel) .rack{contain:layout style}
+.board:is(.mode-relay,.mode-duel) .actor{will-change:transform}
 
 
 .page-settings .paper,.page-history .paper,.page-friends .paper,.page-help .paper{border:.5cqw solid #8dc7df;border-radius:3.7cqw;box-shadow:0 .7cqw #acd9e6;background:linear-gradient(#fffefa,#f1fbff);padding:1.5cqw 3.1cqw}
