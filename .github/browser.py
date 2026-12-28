@@ -94,7 +94,9 @@ with sync_playwright() as p:
             assert page.locator('#o0 .ticket strong').inner_text()=='1 / 3'
             # Scrub the real shipment tracks without changing the order or score.
             for ms in (157,236,298,351,422,563,705,840,970):
-                if ms==157:page.wait_for_timeout(195)
+                if ms==157:
+                    page.evaluate("""()=>document.querySelectorAll('#fx .dispatch').forEach(el=>el.getAnimations({subtree:true}).forEach(a=>a.pause()))""")
+                    page.wait_for_timeout(200)
                 jump(page,ms)
                 dockshot(page,'parcel-'+str(ms))
                 if ms==422:dockshot(page,'stamp',False)
@@ -104,7 +106,7 @@ with sync_playwright() as p:
                     assert band['y']<r['y']+r['height']<band['y']+band['height']+1
                     dockshot(page,'belt',False)
             page.evaluate("document.querySelectorAll('#fx .dispatch').forEach(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()))")
-            page.wait_for_timeout(420)
+            page.wait_for_selector('#fx .dispatch',state='detached',timeout=3000)
             assert page.locator('#fx .dispatch').count()==0
             assert page.locator('#o0 .carton').is_visible()
             for i in range(8):take_guide(page)
