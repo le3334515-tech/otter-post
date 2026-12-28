@@ -1796,6 +1796,7 @@ with sync_playwright() as p:
             host.wait_for_function("meter.clips.length===4 && meter.ctx.state==='running'",timeout=19000)
             for t in pair:click(t,'ready')
             for t in pair:t.wait_for_selector('#clockin')
+            assert host.evaluate("meter.starts.length===0 && meter.live===0")
             start=host.evaluate("()=>{meter.rec.start();meter.zero=meter.ctx.currentTime;return performance.timeOrigin+performance.now()}")
             def marker():
                 stamps=[]
@@ -1809,6 +1810,8 @@ with sync_playwright() as p:
                     }"""))
                 return stamps
             flash=marker()
+            host.wait_for_function("!document.getElementById('clockin') && meter.live===1 && meter.sample()>.002",timeout=16000)
+            print('PASS relay film host has a silent BGM channel until play starts and a live mix after')
             for t in pair:
                 t.wait_for_selector('#clockin',state='detached',timeout=16000)
                 t.evaluate("""()=>{
@@ -1933,6 +1936,18 @@ with sync_playwright() as p:
                  window.muteUntil=0
                  window.timeLog=[]
                  window.receiveLog=[]
+                 // Log only starts; polling during a pick would bias latency.
+                 window.roundAudio={cues:[],music:[]}
+                 const at=()=>({time:performance.now(),countdown:!!document.getElementById('clockin')})
+                 const buf=AudioBufferSourceNode.prototype.start,osc=OscillatorNode.prototype.start
+                 AudioBufferSourceNode.prototype.start=function(...args){
+                   if(this.loop)roundAudio.music.push({...at(),period:this.loopEnd-this.loopStart})
+                   return buf.apply(this,args)
+                 }
+                 OscillatorNode.prototype.start=function(...args){
+                   if(this.frequency.value===390)roundAudio.cues.push(at())
+                   return osc.apply(this,args)
+                 }
                  function watchData(channel){
                   channel.addEventListener('message',evt=>{
                    const p=JSON.parse(evt.data)
@@ -2116,6 +2131,13 @@ with sync_playwright() as p:
             report['directMessages']=sum(t.evaluate('directPackets') for t in pair)
             report['drops']=sum(t.evaluate('dropCount') for t in pair)
             report['blockedArt']=sorted(blocked_assets)
+            clocks=[t.evaluate('roundAudio') for t in pair]
+            for clock in clocks:
+                assert len(clock['cues'])==3 and not any(x['countdown'] for x in clock['music']+clock['cues']),clock
+                starts=[x['time'] for x in clock['cues']]+[float('inf')]
+                assert all(any(a<=m['time']<b for m in clock['music']) for a,b in zip(starts,starts[1:])),clock
+            (dest/'round-audio.json').write_text(json.dumps(clocks,indent=2))
+            print('PASS one go cue and BGM per round after countdown on both peers across three relay stages')
             report['directArrival']=pct([e['toDirectEvent'] for e in play if 'toDirectEvent' in e])
             report['frameIntervals']=pct(rAF)
             report['freezeCount']=len(paused)
