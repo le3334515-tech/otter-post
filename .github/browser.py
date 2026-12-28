@@ -13,7 +13,7 @@ if url=='local':
     url='http://127.0.0.1:8123/'
 errors=[]
 def new(width=390,height=844,ent=None):
-    opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario=='praise' else {}
+    opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario in ('praise','tour') else {}
     ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=width<700,has_touch=True,locale='zh-CN',**opt)
     page=ctx.new_page()
     page.set_default_timeout(15000 if scenario.endswith('webkit') else 8500)
@@ -364,8 +364,42 @@ with sync_playwright() as p:
             page.wait_for_selector('#fx .dispatch',state='detached',timeout=1400)
             assert page.locator('#fx .dispatch').count()==0
             print('PASS image pairing, filling, 13 folding poses, belt alignment, rapid taps and double rescue')
+            # Adjacent deliveries only one tap apart, followed by an entire
+            # third order from the bag. Exercise the actual picking path.
+            click(page,'home')
+            click(page,'classic')
+            state=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            current=state['active']
+            current.update(rows=[[[0,2,0]],[[1,1,1]],[[0,0,0]]],tray=[2,2,None,None,None],bag=[3,3,3],
+                orders=[dict(id=0,type=0,have=2,need=3),dict(id=1,type=1,have=0,need=3)],
+                queue=[dict(id=2,type=2,have=0,need=3),dict(id=3,type=3,have=0,need=3),dict(id=4,type=0,have=0,need=3)],
+                total=5,shipped=0,seq=0,done=0,locks=[0,0,0])
+            page.evaluate("s=>localStorage.setItem('bay.post.game.v1',JSON.stringify(s))",state)
+            page.reload()
+            click(page,'classic')
+            page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
+            # Issue three presses in one task, independent of runner speed.
+            probe=page.evaluate("""()=>{
+                const pick=id=>document.querySelector(id).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:11}))
+                pick('#g00');pick('#g01');pick('#g02')
+                const tracks=Array.from(document.querySelectorAll('#fx .dispatch')).map(e=>{
+                  const clock=e.querySelector('.shine').getAnimations()[0]
+                  return [e.getAnimations()[0].effect.getTiming().delay,clock.effect.getComputedTiming().endTime,clock.playbackRate]
+                })
+                return {b:JSON.parse(localStorage.getItem('bay.post.game.v1')).active,tracks}
+            }""")
+            print('RAPID',probe['tracks'])
+            assert probe['b']['done']==3 and probe['b']['orders'][0]['have']==1
+            tracks=probe['tracks']
+            assert len(tracks)==3 and all(t[2]>1 for t in tracks)
+            for a,b in zip(tracks,tracks[1:]):assert b[0]/b[2]>=a[1]/a[2]-4,tracks
+            page.wait_for_selector('#fx .dispatch',state='detached',timeout=2700)
+            assert not page.locator('#orders').get_attribute('class') or 'busy' not in page.locator('#orders').get_attribute('class')
+            assert page.locator('#o0 .carton').is_visible()
+            snap(page,'same-dock')
+            print('PASS cross-tap compression, multiple bag orders, no hidden dock or lost pick')
 
-        if scenario in ('audio','praise'):
+        if scenario in ('audio','praise','tour'):
             import base64
             page.add_init_script("""(()=>{
                 const connect=AudioNode.prototype.connect, start=AudioBufferSourceNode.prototype.start
@@ -424,6 +458,71 @@ with sync_playwright() as p:
             })()""")
             page.reload()
             fix_game_seed(page)
+        if scenario=='tour':
+            # Record one continuous run. A page turn and back allow the browser
+            # to unlock its audio context before the first captured gesture.
+            chapter(page,0,0)
+            click(page,'read')
+            chapter(page,0,1)
+            click(page,'previous')
+            chapter(page,0,0)
+            page.wait_for_function("meter.clips.length===4 && meter.ctx.state==='running'",timeout=20000)
+            page.wait_for_timeout(1640)
+            page.evaluate("""()=>{
+                meter.rec.start()
+                const start=meter.ctx.currentTime
+                meter.log=[]
+                function mark(e) {
+                  const key=e.target.closest('[data-do]')?.dataset.do
+                  if(!key || key.startsWith('take-')!==(e.type==='pointerdown'))return
+                  meter.log.push([key,meter.ctx.currentTime-start])
+                }
+                window.addEventListener('click',mark,true)
+                window.addEventListener('pointerdown',mark,true)
+            }""")
+            page.wait_for_timeout(2670)
+            page.locator('.souvenir.bottle').tap()
+            chapter(page,0,1)
+            page.wait_for_timeout(3570)
+            page.locator('.forward').tap()
+            chapter(page,0,2)
+            page.wait_for_timeout(2940)
+            page.locator('.forward').tap()
+            page.wait_for_selector('.board')
+            page.wait_for_function("meter.live===1 && meter.sample()>.002",timeout=15000)
+            art_ready(page)
+            page.wait_for_timeout(720)
+            page.screenshot(path=dest/'tour-board.png')
+            page.wait_for_timeout(780)
+            shipments=0
+            for turn in range(12):
+                page.locator('.cargo.guide').first.tap()
+                progress=saved(page)
+                done=progress['active']['done'] if progress['active'] else 4
+                if done>shipments:
+                    shipments=done
+                    page.wait_for_timeout(1130 if done==1 else 940)
+                else:
+                    page.wait_for_timeout(680 if turn==2 else 446)
+            page.wait_for_selector('.page-results')
+            assert page.locator('.medals .lit').count()==3
+            page.wait_for_timeout(2060)
+            click(page,'loft')
+            art_ready(page)
+            page.wait_for_timeout(1260)
+            click(page,'furnish-0')
+            page.wait_for_timeout(1470)
+            click(page,'pet')
+            page.wait_for_timeout(1640)
+            data=page.evaluate('meter.recording()')
+            (dest/'combo.webm').write_bytes(base64.b64decode(data))
+            info=page.evaluate('({log:meter.log,calls:meter.calls,peak:meter.peak,starts:meter.starts})')
+            (dest/'tour.json').write_text(json.dumps(info,ensure_ascii=False,indent=2))
+            print('TOUR',info)
+            assert info['peak']<.94 and len(info['calls'])==2
+            assert len(info['log'])==18 and info['log'][:3][2][0]=='read'
+            assert saved(page)['journey']['placed']==[0] and saved(page)['cleared']==1
+            print('PASS real opening, first 12 picks, 4 shipments, 3 stars, first furniture and pet')
         if scenario=='praise':
             page.wait_for_timeout(640)
             click(page,'settings')
@@ -1071,7 +1170,7 @@ with sync_playwright() as p:
     finally:
         snap(page,'last')
         print(errors)
-        if scenario=='praise':
+        if scenario in ('praise','tour'):
             ctx=page.context
             vid=page.video
             ctx.close()
