@@ -446,6 +446,207 @@ with sync_playwright() as p:
             snap(page,'same-dock')
             print('PASS cross-tap compression, multiple bag orders, no hidden dock or lost pick')
 
+        if scenario in ('levels','levels-webkit'):
+            sizes=[]
+            def profile():
+                return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            def choose(n,stars,active=None,variant=0,energy=5,motion=True,ent=None):
+                page.evaluate("""fields=>{
+                   const key='bay.post.game.v1',saved=JSON.parse(localStorage.getItem(key))
+                   saved.settings.motion=fields.motion
+                   delete fields.motion
+                   localStorage.setItem(key,JSON.stringify({...saved,...fields}))
+                }""",dict(level=n,cleared=n-1,stars=stars,active=active,variant=variant,energy=energy,motion=motion))
+                page.reload(wait_until='domcontentloaded',timeout=40000)
+                page.evaluate('document.fonts.ready')
+                fix_game_seed(page)
+            def geometry(name):
+                page.wait_for_function("Array.from(document.images).every(i=>i.complete&&i.naturalWidth)")
+                page.wait_for_timeout(355)
+                result=page.evaluate("""()=>{
+                  const sel=s=>document.querySelector(s),box=e=>e.getBoundingClientRect()
+                  const overlaps=(a,b)=>a.right>b.left+1&&a.left<b.right-1&&a.bottom>b.top+1&&a.top<b.bottom-1
+                  const issue=[],btns=[...document.querySelectorAll('button:not([inert] *)')]
+                  const menu=sel('.sheet .inner'),rail=menu?box(menu):null
+                  for(const e of btns){
+                    const r=box(e)
+                    const id=e.dataset.do
+                    if(!r.width||!r.height)continue
+                    if(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2)issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
+                    if((!rail||r.top>=rail.top&&r.bottom<=rail.bottom)&&!e.disabled){
+                      const t=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
+                      if(!e.contains(t))issue.push(['blocked',id,t?.className])
+                    }
+                    if(e.matches('.gapLevel,.classicRow .launch,.archiveHead,.mapSelect,.levelShortcut')){
+                      const cells=Array.from(e.children).map(c=>box(c))
+                      for(const [i,a] of cells.entries()){
+                        if(a.left<r.left-1||a.right>r.right+1||a.top<r.top-2||a.bottom>r.bottom+2)issue.push(['clipped child',id,i])
+                        for(const b of cells.slice(i+1))if(overlaps(a,b))issue.push(['overlap',id,i])
+                      }
+                    }
+                  }
+                  if(!menu){
+                    const r=s=>box(sel(s))
+                    if(overlaps(r('.classicRow .levelShortcut'),r('.classicRow .launch'))||r('.classicRow').bottom>r('.choices .twins').top||r('.choices').bottom>r('nav').top+1) issue.push('home overlap')
+                  }
+                  const c=sel('.levelShortcut:not([inert] *)')
+                  return {issue,stage:[innerWidth,innerHeight],scroll:menu?menu.scrollHeight-menu.clientHeight:0,shortcut:c?[c.offsetWidth,c.offsetHeight]:null}
+                }""")
+                result['name']=name
+                print('LAYOUT',result)
+                sizes.append(result)
+                (dest/'levels.json').write_text(json.dumps(sizes,indent=2,ensure_ascii=False))
+                snap(page,name)
+                assert not result['issue'],result
+            fresh=new(390,844,url+'#levels')
+            fresh.wait_for_selector('.page-archives')
+            assert fresh.locator('.level-grid button').count()==1 and fresh.locator('[data-do=play-1]').is_visible()
+            assert '待补星' not in fresh.locator('.classicRow').inner_text()
+            snap(fresh,'fresh')
+            click(fresh,'play-1')
+            fresh.wait_for_selector('.cinema')
+            click(fresh,'leaveStory')
+            fresh.wait_for_selector('.page-archives')
+            click(fresh,'play-1')
+            fresh.wait_for_selector('.cargo.guide')
+            fresh.close()
+            print('PASS direct link, only first available, unplayed story and guided start')
+            choose(4,{1:3,2:2,3:1})
+            before_browse=profile()
+            geometry('home-pending')
+            expect(page.locator('.levelShortcut')).to_contain_text('2 关待补星')
+            click(page,'archives')
+            geometry('two-pending')
+            expect(page.locator('.gapLevel').first).to_have_attribute('data-do','play-2')
+            expect(page.locator('.gapLevel').first).to_contain_text('达到 6 连单')
+            expect(page.locator('.gapLevel').last).to_contain_text('差 2 星')
+            assert page.locator('.gapLevel').count()==2
+            click(page,'browse-all')
+            assert page.locator('.level-grid button').count()==4
+            assert profile()==before_browse
+            click(page,'browse-missing')
+            click(page,'play-2')
+            assert profile()['active']['total']==18
+            for key in proof2:click(page,'take-'+'-'.join(key))
+            page.wait_for_selector('.fullStars')
+            expect(page.locator('.page-results h2')).to_have_text('补回 1 颗星！')
+            expect(page.locator('.classicActions [data-do=next]')).to_contain_text('继续第 4 关')
+            assert profile()['level']==4 and profile()['stars']=={'1':3,'2':3,'3':1}
+            geometry('recovered')
+            click(page,'archives')
+            assert page.locator('.gapLevel').count()==1
+            expect(page.locator('.gapLevel')).to_have_attribute('data-do','play-3')
+            snap(page,'one-left')
+            click(page,'back')
+            click(page,'poster')
+            page.wait_for_selector('img.sharepic')
+            click(page,'back')
+            expect(page.locator('.page-results h2')).to_have_text('补回 1 颗星！')
+            click(page,'next')
+            assert profile()['active']['level']==4
+            click(page,'pause')
+            click(page,'exit')
+            expect(page.locator('.levelShortcut')).to_contain_text('1 关待补星')
+            print('PASS all 54 taps, 2 to 3 stars, pending count 2 to 1, poster, back and resume level 4')
+            keep=profile()
+            click(page,'archives')
+            click(page,'browse-all')
+            click(page,'play-2')
+            page.wait_for_selector('.page-replace')
+            snap(page,'confirm')
+            click(page,'back')
+            assert page.locator('.page-archives .level-grid button').count()==4
+            assert profile()==keep
+            click(page,'play-4')
+            assert profile()['active']['seed']==keep['active']['seed']
+            click(page,'pause')
+            click(page,'exit')
+            click(page,'archives')
+            click(page,'play-3')
+            click(page,'new-3')
+            assert profile()['active']['level']==3
+            print('PASS preserved active game, cancel keeps all filter, same board resumes, confirmed change')
+            choose(2,{1:3})
+            click(page,'classic')
+            for key in proof2:
+                click(page,'take-'+'-'.join(key))
+                a=profile()['active']
+                if a and a['combo']>=4:
+                    page.evaluate("()=>{const t=performance.now.bind(performance);performance.now=()=>t()+13000}")
+                    page.wait_for_timeout(100)
+            page.wait_for_selector('.retryStar')
+            geometry('missed')
+            expect(page.locator('.retryStar')).to_contain_text('重试补星')
+            expect(page.locator('.classicActions .levelShortcut')).to_contain_text('选关补星')
+            click(page,'archives')
+            geometry('single-pending')
+            click(page,'play-2')
+            assert profile()['active']['total']==20
+            print('PASS two-star result to missing list and 60-item alternate replay')
+            for n,stars,name in [(3,{1:3,2:3},'all-full'),(7,{},'old-save')]:
+                choose(n,stars)
+                geometry(name+'-home')
+                click(page,'archives')
+                geometry(name)
+                assert page.locator('.level-grid button').count()==n
+                assert page.locator('.legacy').count()==(0 if stars else n-1)
+                click(page,'browse-missing')
+                assert page.locator('.gapEmpty').count()==1
+                click(page,'back')
+            choose(9,{2:2},energy=0)
+            click(page,'archives')
+            click(page,'play-2')
+            page.wait_for_selector('.page-energy')
+            click(page,'back')
+            assert page.locator('.gapLevel').count()==1 and not profile()['variant']
+            print('PASS legacy, all full and no-energy return to selection')
+            rows={i:3 for i in range(1,212)}
+            rows.update({1:2,2:2,3:1,5:2,20:2,51:1,100:2,166:1,205:1,206:2,208:2})
+            choose(212,rows)
+            original=profile()
+            for w,h in [(390,844),(320,480),(320,568),(360,640),(430,932),(1280,800)]:
+                page.set_viewport_size({'width':w,'height':h})
+                name=str(w)+'x'+str(h)
+                geometry('home-'+name)
+                click(page,'archives')
+                geometry('missing-'+name)
+                click(page,'sheet-next')
+                assert page.locator('.gapLevel').count()==4
+                click(page,'sheet-next')
+                assert page.locator('.gapLevel').count()==3
+                click(page,'sheet-prev')
+                click(page,'station-1')
+                assert page.locator('.gapLevel').count()==4
+                if w==390:geometry('community')
+                click(page,'station-2')
+                assert page.locator('.gapLevel').count()==1
+                click(page,'station-0')
+                click(page,'browse-all')
+                geometry('all-'+name)
+                assert page.locator('.level-grid button').count()==20
+                click(page,'station-5')
+                assert page.locator('.level-grid button').count()==13
+                click(page,'station-1')
+                assert page.locator('.level-grid button').count()==19
+                click(page,'back')
+                click(page,'map')
+                if w==390:geometry('map-select')
+                click(page,'archives')
+                click(page,'back')
+                assert page.locator('.page-map').count()
+                click(page,'back')
+            assert original==profile()
+            print('PASS all five stations, pagination, six viewport sizes and no save mutation')
+            page.set_viewport_size({'width':320,'height':480})
+            choose(12345,{12344:2,5555:1,2:2},motion=False)
+            geometry('long-home')
+            click(page,'archives')
+            geometry('long-list')
+            click(page,'browse-all')
+            geometry('long-grid')
+            click(page,'sheet-next')
+            assert page.locator('[data-do=play-12325]').is_visible()
+            print('PASS old saves, 5-digit level, animation off, pagination')
         if scenario in ('mission','mission-webkit'):
             def data():
                 return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
@@ -1721,7 +1922,11 @@ with sync_playwright() as p:
                 click(tab,'map')
                 snap(tab,'chart-'+str(w)+'-'+str(h))
                 click(tab,'archives')
-                assert tab.locator('.level-grid button').count()==202
+                assert tab.locator('.gapLevel').count()==3
+                click(tab,'browse-all')
+                assert tab.locator('.level-grid button').count()==20
+                assert tab.locator('[data-do=play-202]').is_visible()
+                assert '1 / 11' in tab.locator('.starPager').inner_text()
                 snap(tab,'stars-'+str(w)+'-'+str(h))
                 click(tab,'back')
                 click(tab,'port-4')
