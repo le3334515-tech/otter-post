@@ -1939,13 +1939,20 @@ with sync_playwright() as p:
                  // Log only starts; polling during a pick would bias latency.
                  window.roundAudio={cues:[],music:[]}
                  const at=()=>({time:performance.now(),countdown:!!document.getElementById('clockin')})
+                 // The scheduled oscillator frequency may not be visible in
+                 // .value until the next audio rendering quantum.
+                 const notes=new WeakMap(),setValue=AudioParam.prototype.setValueAtTime
+                 AudioParam.prototype.setValueAtTime=function(value,when){
+                   notes.set(this,value)
+                   return setValue.call(this,value,when)
+                 }
                  const buf=AudioBufferSourceNode.prototype.start,osc=OscillatorNode.prototype.start
                  AudioBufferSourceNode.prototype.start=function(...args){
                    if(this.loop)roundAudio.music.push({...at(),period:this.loopEnd-this.loopStart})
                    return buf.apply(this,args)
                  }
                  OscillatorNode.prototype.start=function(...args){
-                   if(this.frequency.value===390)roundAudio.cues.push(at())
+                   if(notes.get(this.frequency)===390)roundAudio.cues.push(at())
                    return osc.apply(this,args)
                  }
                  function watchData(channel){
