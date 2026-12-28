@@ -472,7 +472,8 @@ with sync_playwright() as p:
                     const r=box(e)
                     const id=e.dataset.do
                     if(!r.width||!r.height)continue
-                    if(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2)issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
+                    # The heart and plus badge intentionally straddle the wallet border.
+                    if(!e.matches('.counter')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
                     if((!rail||r.top>=rail.top&&r.bottom<=rail.bottom)&&!e.disabled){
                       const t=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
                       if(!e.contains(t))issue.push(['blocked',id,t?.className])
@@ -497,7 +498,7 @@ with sync_playwright() as p:
                 sizes.append(result)
                 (dest/'levels.json').write_text(json.dumps(sizes,indent=2,ensure_ascii=False))
                 snap(page,name)
-                assert not result['issue'],result
+                if result['issue']:errors.append([name,result['issue']])
             fresh=new(390,844,url+'#levels')
             fresh.wait_for_selector('.page-archives')
             assert fresh.locator('.level-grid button').count()==1 and fresh.locator('[data-do=play-1]').is_visible()
