@@ -430,6 +430,203 @@ with sync_playwright() as p:
             snap(page,'same-dock')
             print('PASS cross-tap compression, multiple bag orders, no hidden dock or lost pick')
 
+        if scenario in ('mission','mission-webkit'):
+            def data():
+                return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            def load_game(n=2,active=None,motion=True):
+                page.evaluate("""([n,b,motion])=>{
+                  const k='bay.post.game.v1',s=JSON.parse(localStorage.getItem(k))
+                  Object.assign(s,{level:n,cleared:n-1,active:b,energy:5,variant:0})
+                  s.settings.motion=motion
+                  localStorage.setItem(k,JSON.stringify(s))
+                }""",[n,active,motion])
+                page.reload(wait_until='domcontentloaded',timeout=40000)
+                page.evaluate('document.fonts.ready')
+                fix_game_seed(page)
+                click(page,'classic')
+                page.wait_for_selector('.goal')
+                page.wait_for_function("Array.from(document.querySelectorAll('.board img')).every(i=>i.complete&&i.naturalWidth)")
+            def phase(s):
+                expect(page.locator('.goal')).to_have_attribute('data-phase',s)
+            def advance_time(ms):
+                # Speed up only the deliberate waits between completed orders.
+                page.evaluate("""ms=>{
+                  const now=performance.now.bind(performance)
+                  performance.now=()=>now()+ms
+                }""",ms)
+                page.wait_for_timeout(110)
+            sizes=[]
+            def geometry(name):
+                page.wait_for_timeout(260)
+                result=page.evaluate("""()=>{
+                  const el=x=>document.querySelector(x),r=x=>el(x).getBoundingClientRect()
+                  const issue=[]
+                  for(const id of ['.missionBadge strong','.missionCopy','#objective','#goalCount','.goal','#mission','.tray-info','#slots','#tools','#tray']){
+                    const e=el(id)
+                    if(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+3) issue.push([id,e.offsetWidth,e.scrollWidth,e.offsetHeight,e.scrollHeight])
+                  }
+                  for(const id of ['.goal','.prop','.cargo:enabled']){
+                    for(const e of document.querySelectorAll(id)){
+                      const q=e.getBoundingClientRect(),t=document.elementFromPoint(q.x+q.width*.5,q.y+q.height*.5)
+                      if(!(t&&e.contains(t)))issue.push([id,e.id,t?.id,t?.className])
+                    }
+                  }
+                  if(r('#objective').right>r('#goalCount').left||r('.missionBadge strong').right>r('#objective').left||
+                     r('#goalCount').right>r('.goalHelp').left||r('.storage').bottom>r('.goal').top+1||
+                     r('.goal').bottom>r('#tray').top||r('.tray-info').right>r('#tray').left||
+                     r('#tray').bottom>r('#tools').top||r('#tools').bottom>innerHeight+1)issue.push('Overlap')
+                  return {issue,stage:[innerWidth,innerHeight],height:r('.goal').height,font:parseFloat(getComputedStyle(el('#objective')).fontSize),
+                    count:parseFloat(getComputedStyle(el('#goalCount')).fontSize),icon:r('.missionBadge img').height,
+                    cargo:r('.cargo:enabled').height,rack:r('.rack').height,slots:document.querySelectorAll('.slot').length,
+                    tools:document.querySelectorAll('.prop').length,goal:el('.goal').innerText,slotWidth:r('.slot').width}
+                }""")
+                result['name']=name
+                print('GEOMETRY',result)
+                sizes.append(result)
+                (dest/'mission.json').write_text(json.dumps(sizes,indent=2,ensure_ascii=False))
+                snap(page,name)
+                assert result['tools']==4 and result['slots'] in (5,6,7,8)
+                assert result['height']>=34 and result['font']>=11 and not result['issue'],result
+            click(page,'classic')
+            phase('active')
+            expect(page.locator('#objective')).to_have_text('自动回填')
+            for i in range(4):page.locator('.cargo.guide').tap()
+            phase('ready')
+            snap(page,'learned')
+            click(page,'mission')
+            expect(page.locator('.starStatus')).to_contain_text('不续关')
+            assert page.locator('.starStep.met').count()==1
+            snap(page,'learned-detail')
+            click(page,'resume')
+            for i in range(8):page.locator('.cargo.guide').tap()
+            page.wait_for_selector('.fullStars')
+            assert page.locator('.medals .lit').count()==3
+            print('PASS guided backfill, pause and earn three stars')
+            load_game()
+            expect(page.locator('#lead')).to_contain_text('6 连单')
+            expect(page.locator('#goalCount')).to_have_text('0 / 6 连')
+            geometry('current')
+            for w,h in [(320,568),(320,480),(360,640),(375,667),(430,932),(1280,800),(390,844)]:
+                page.set_viewport_size({'width':w,'height':h})
+                geometry('star-'+str(w)+'x'+str(h))
+            click(page,'mission')
+            assert page.locator('.starStep').count()==3
+            assert page.locator('.page-mission .inner').evaluate('e=>e.scrollHeight<=e.clientHeight+2')
+            snap(page,'guide')
+            page.keyboard.press('Escape')
+            assert not page.locator('.page-mission').count()
+            for i,key in enumerate(proof2):
+                click(page,'take-'+'-'.join(key))
+                a=data()['active']
+                if a and a['high']==3:
+                    if not page.locator('.goal.saw').count():
+                        page.evaluate("document.querySelector('.goal').classList.add('saw')")
+                        expect(page.locator('#goalCount')).to_have_text('3 / 6 连')
+                        snap(page,'half')
+                        click(page,'mission')
+                        snap(page,'half-guide')
+                        page.reload()
+                        click(page,'classic')
+                        expect(page.locator('#goalCount')).to_have_text('3 / 6 连')
+                        page.evaluate("document.querySelector('.goal').classList.add('saw')")
+                        click(page,'pause')
+                        click(page,'mission')
+                        click(page,'back')
+                        page.wait_for_selector('.page-pause')
+                        snap(page,'mid-pause')
+                        click(page,'resume')
+                if a and a['high']==6 and not page.locator('.goal.observed').count():
+                    page.evaluate("document.querySelector('.goal').classList.add('observed')")
+                    phase('ready')
+                    page.wait_for_timeout(1000)
+                    snap(page,'earned')
+                    click(page,'mission')
+                    snap(page,'earned-guide')
+                    click(page,'back')
+            page.wait_for_selector('.fullStars')
+            snap(page,'won')
+            assert data()['stars']['2']==3
+            print('PASS 54 taps, fixed highest chain across reload, achievement, pause navigation and 3-star receipt')
+            load_game()
+            # Play the same 54 valid moves with deliberate breaks every four shipments.
+            for i,key in enumerate(proof2):
+                click(page,'take-'+'-'.join(key))
+                a=data()['active']
+                if a and a['combo']>=4:advance_time(13000)
+            page.wait_for_selector('.retryStar')
+            assert page.locator('.medals .lit').count()==2
+            expect(page.locator('.retryStar')).to_contain_text('最高 4 连，还差 2 连')
+            assert data()['stars']['2']==3
+            snap(page,'missed-two')
+            click(page,'retry')
+            expect(page.locator('#goalCount')).to_have_text('0 / 6 连')
+            assert data()['active']['level']==2 and data()['stars']['2']==3
+            print('PASS 54 taps with clock breaks, 2-star explanation and retry preserves prior best')
+            load_game(3)
+            phase('active')
+            click(page,'mission')
+            frozen=page.locator('#goalCount').inner_text()
+            advance_time(12300)
+            assert page.locator('#goalCount').inner_text()==frozen
+            click(page,'resume')
+            page.wait_for_timeout(135)
+            t=lambda:int(page.locator('#goalCount').inner_text().split()[1])
+            assert abs(t()-int(frozen.split()[1]))<=1
+            advance_time((t()-6)*1000)
+            assert page.locator('.goal.urgent').count()==1
+            snap(page,'timed')
+            advance_time(8000)
+            phase('missed')
+            expect(page.locator('#objective')).to_have_text('已超时')
+            snap(page,'timeout')
+            click(page,'mission')
+            expect(page.locator('.starMail>strong')).to_contain_text('超出')
+            snap(page,'timeout-detail')
+            print('PASS timer freezes during details and distinguishes a missed star from defeat')
+            load_game(5)
+            page.set_viewport_size({'width':320,'height':568})
+            geometry('clean')
+            click(page,'extra')
+            page.wait_for_selector('.page-extra .starCaution')
+            click(page,'back')
+            phase('active')
+            click(page,'prop-0')
+            page.wait_for_selector('.page-prop .starCaution')
+            snap(page,'caution')
+            click(page,'use-0')
+            phase('missed')
+            expect(page.locator('#objective')).to_have_text('已使用道具')
+            assert page.locator('.slot').count()==6
+            snap(page,'clean-missed')
+            load_game(5)
+            page.evaluate("window.otterRewardedVideo=async()=>true")
+            click(page,'extra')
+            click(page,'extraConfirmed')
+            phase('missed')
+            expect(page.locator('#objective')).to_have_text('已加订单栏')
+            assert page.locator('.order').count()==3
+            snap(page,'extra-missed')
+            print('PASS clean objective warns before assist, cancellation is free, extra dock and prop have distinct explanations')
+            load_game(6)
+            geometry('burst')
+            load_game(10)
+            state=data()['active']
+            state.update(tray=[0,1,2,3,0,1,None,None],bag=[0,1,2,3,4,5,2,4,5,6],backCount=2,actions=8,seq=8)
+            load_game(10,state,False)
+            assert not page.locator('.goal').evaluate("e=>e.getAnimations({subtree:true}).length")
+            for w,h in [(320,480),(320,568),(390,844)]:
+                page.set_viewport_size({'width':w,'height':h})
+                geometry('dense-'+str(w)+'x'+str(h))
+            expect(page.locator('#stored-count')).to_have_text('× 10')
+            state.update(revivals=1)
+            load_game(10,state,False)
+            phase('revived')
+            expect(page.locator('#goalCount')).to_have_text('通关得一星')
+            snap(page,'revived')
+            click(page,'mission')
+            assert page.locator('.starStep.miss').count()==2
+            snap(page,'revived-detail')
+            print('PASS all 6 objective types, 8 slots, bag count, reduced motion and revived cap')
         if scenario=='fallback':
             # Force just the four voice cards to be unavailable on a fresh load.
             # The text, feedback timing and scoring must still work.

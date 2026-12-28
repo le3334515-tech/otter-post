@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=5cdebd22de') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=d6665dad59') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=2cf49f4a39') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=a0395901e5') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -469,9 +469,95 @@ body:after{opacity:.48}
 .rack .stamp{color:#215487;text-shadow:0 .42cqw #cefaff}
 .tray-area{background:linear-gradient(#fff5c8,#ffce83);border-top:.63cqw solid #683829;box-shadow:inset 0 .7cqw #fffbe7;padding-inline:3cqw}
 .tray-info{min-height:2.78cqh;font-size:min(3.4cqw,1.93cqh);gap:.45cqw}
-.tray-info .goal{background:#ffe1a1;border:.31cqw solid #d7883e;box-shadow:inset 0 .4cqw .2cqw #ffc868,0 .36cqw #fffde8;border-radius:5cqw;font-size:min(3.13cqw,1.81cqh);display:flex;align-items:center;justify-content:center;padding:0 2.15cqw 0 0;line-height:1.3;white-space:nowrap}
-.goal img{width:5.7cqw;height:min(5.45cqw,2.57cqh);margin-left:-1cqw;rotate:-13deg}
-.tray-info .earned{color:white;background:#08855f;border-color:#066864;box-shadow:inset 0 .25cqw #76e598}
+/* The task is a full-width dispatch ticket. The tray name and its counter
+   share one fixed column so collecting a star cannot move any touch target. */
+.mode-classic .tray-area{display:grid;grid-template-columns:14.8cqw minmax(0,1fr);align-items:center;gap:1.65cqw;padding:1.03cqh 3cqw 1.15cqh;flex:none}
+.mode-classic .tray-info{margin:0;flex-direction:column;justify-content:center;line-height:1.19;font-size:min(3.66cqw,2.06cqh);white-space:nowrap;gap:0}
+.mode-classic .tray-info b{letter-spacing:.04em}
+.mode-classic #slots{font-size:min(4.1cqw,2.34cqh);font-variant-numeric:tabular-nums}
+.mode-classic #stored-count{font-size:min(3cqw,1.8cqh);gap:.8cqw;color:#17355f}
+.mode-classic #stored-count img{height:min(4.6cqw,2.32cqh)}
+.mode-classic .dense .slot{border-radius:2.2cqw;height:min(7.6cqh,12.8cqw)}
+.mode-classic .dense #tray{gap:.85cqw}
+.mode-classic .tray-info:has(#stored-count:not(:empty)) #slots{font-size:min(3.73cqw,2.13cqh)}
+.mode-classic .goal{--gold:#ffe674;--fill:#ff9c1d;--gloss:#fff59d;--goalText:#ffeb78;--head:#245788;--tail:#123563;
+ width:100%;height:min(13.8cqw,7.12cqh);flex:none;gap:2.1cqw;isolation:isolate;justify-content:flex-start;padding:0 2.95cqw 0 2.2cqw;
+ border-block:.58cqw solid #0c2c53;background:linear-gradient(178deg,var(--head) 0%,var(--tail) 100%);color:#fffefa;line-height:1.22;white-space:nowrap;
+ box-shadow:inset 0 .42cqw #a4f3ff78,inset 0 -.68cqw #001d4945;outline-offset:-.95cqw;--ds:0 .45cqw #0b275a}
+.goal:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(116deg,transparent 0 3cqw,#ffffff07 3cqw 6cqw)}
+.mode-classic .goal:active{translate:none;scale:1;filter:brightness(1.13)}
+.missionBadge{display:flex;align-items:center;position:relative;width:35.6cqw;height:79%;isolation:isolate;flex-shrink:0}
+.missionBadge:before{content:"";position:absolute;inset:0 0 0 3.5cqw;background:linear-gradient(#fff49a,#ffd653 60%,#ffb62d);border-radius:1.3cqw 2.8cqw 2.8cqw 1.3cqw;box-shadow:inset 0 .6cqw #fffad4,inset 0 -.7cqw #ef8930,0 .6cqw #0c2650;border:.38cqw solid #803923;transform:skewX(-11deg);z-index:-1}
+.missionBadge img{width:min(13.1cqw,6.8cqh);height:min(13.1cqw,6.8cqh);position:absolute;left:-.55cqw;transform-origin:center 60%;animation:medalHello .65s cubic-bezier(.18,.69,.33,1.2) both}
+.missionBadge strong{width:23.3cqw;margin-left:auto;padding-right:2.1cqw;font-size:min(4.52cqw,2.64cqh);color:#703015;text-shadow:0 .38cqw #fff5b2;letter-spacing:.025em}
+#mission{display:flex;flex:1;min-width:0;flex-direction:column;gap:min(1cqw,.52cqh);justify-content:center;height:95%}
+.missionCopy{display:flex;align-items:baseline;justify-content:space-between;gap:.7cqw;font-size:min(4.12cqw,2.42cqh);text-shadow:var(--ds)}
+#goalCount{font-variant-numeric:tabular-nums;color:var(--goalText);font-size:min(4.5cqw,2.62cqh);line-height:1.15;transform-origin:90% 75%}
+.goalTrack,.mailProgress{display:block;position:relative;height:min(2.15cqw,1.12cqh);background:#092349;box-shadow:0 .27cqw #77a5c794,inset 0 .35cqw #041d3c;border-radius:5cqw;overflow:hidden}
+.goalTrack>i,.mailProgress>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(var(--gloss) 0 22%,var(--gold) 30%,var(--fill));transform-origin:left;transition:transform .28s cubic-bezier(.18,.85,.35,1)}
+.goalTrack:after{content:"";position:absolute;inset:0;background:linear-gradient(106deg,transparent 34%,#fff9 50%,transparent 64%);transform:translateX(-120%);animation:mailGlint .82s .29s ease-out backwards}
+.goalHelp{display:grid;place-items:center;border-radius:50%;width:min(6.6cqw,3.75cqh);height:min(6.6cqw,3.75cqh);font:900 min(4.72cqw,2.6cqh)/1 Arial;color:#133868;background:linear-gradient(#ecfcff,#99e2ff);border:.46cqw solid #e3fdff;box-shadow:0 .52cqw #081e45,inset 0 -.55cqw #4da9e1}
+.mode-classic .goal[data-phase=ready]{--head:#0c8b7d;--tail:#075456;--ds:0 .42cqw #103e49;--gloss:#ffffe6;--gold:#baff93;--fill:#41e8b9;--goalText:#fff5a1}
+.goal[data-phase=ready] .missionBadge img{animation:badgeEarned .69s cubic-bezier(.25,.74,.33,1.23) both}
+.goal[data-phase=ready] .goalTrack:after{animation:earnedGlint .78s ease-out both}
+.mode-classic .goal:is([data-phase=missed],[data-phase=revived]){--head:#475f88;--tail:#283e63;--goalText:#fff8b6}
+.goal:is([data-phase=missed],[data-phase=revived]) .missionBadge img{filter:grayscale(.82)}
+.goal:is([data-phase=missed],[data-phase=revived]) .missionBadge:before{background:linear-gradient(#fffdf0,#f7e6c1);box-shadow:inset 0 .6cqw white,inset 0 -.7cqw #d5b489,0 .6cqw #132a50}
+.goal:is([data-phase=missed],[data-phase=revived]) .goalTrack{display:none}
+.mode-classic .goal.urgent{--gloss:#ffe3a6;--gold:#ff9671;--fill:#ff5f39;--goalText:#ffb898}
+@keyframes medalHello{0%{transform:scale(.66) rotate(-20deg)}64%{transform:scale(1.05) rotate(9deg)}}
+@keyframes mailGlint{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@keyframes badgeEarned{0%{transform:rotate(-12deg) scale(.8)}48%{transform:translateY(-.65cqw) scale(1.14) rotate(15deg)}78%{transform:rotate(-7deg)}}
+@keyframes earnedGlint{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@container (min-aspect-ratio:54/100){
+ .mode-classic .host{height:10.15cqh;margin-top:.6cqh}
+ .mode-classic .tray-area{padding-block:.83cqh 1.04cqh}
+ .mode-classic .slot{height:7.2cqh}
+ .mode-classic .goal{height:7.32cqh}
+ .missionBadge strong{padding-right:1.5cqw}
+}
+@container (min-aspect-ratio:64/100){
+ .mode-classic .host{height:8.85cqh}
+ .mode-classic #orders{height:13.4cqh}
+ .missionBadge img{left:1.2cqw}
+ .mode-classic .tray-area{padding-block:.78cqh .88cqh}
+ .mode-classic .goal{height:7.64cqh}
+ .mode-classic .tray-info{font-size:2.1cqh}
+}
+.page-mission .inner{gap:3cqw;padding:4cqw 5.3cqw 5cqw}
+.starMail{padding:2.7cqw 3cqw 3.4cqw;text-align:center;border:.54cqw solid #b96025;background:radial-gradient(ellipse at center,#fffdf0,#ffedb1);border-radius:3.8cqw;position:relative;box-shadow:inset 0 0 0 .69cqw #fffbdb,0 .6cqw #e0af58;color:#87401e}
+.starMail:before,.starMail:after{position:absolute;content:"";inset:2.8cqw auto 2.8cqw 1.5cqw;width:.55cqw;background:repeating-linear-gradient(#bc753044 0 1.3cqw,transparent 1.3cqw 2.3cqw)}
+.starMail:after{left:auto;right:1.5cqw}
+.sealStrip{display:flex;align-items:center;justify-content:center;gap:1cqw;color:#765139;font-size:3.58cqw}
+.sealStrip img{width:8.7cqw;height:8.7cqw;rotate:-7deg}
+.starMail h3{font-size:5.4cqw;color:#71361e;letter-spacing:.015em}
+.starMail .mailProgress{width:79%;height:2.55cqw;margin:1.7cqw auto;background:#e9c37c;box-shadow:inset 0 .48cqw #b37b4680,0 .5cqw #fff9db;--gold:#56e4ce;--gloss:#85f4f2;--fill:#00a883}
+.starMail>strong{font-size:3.8cqw}
+.starRules{display:flex;flex-direction:column;border-radius:3.4cqw;padding:.8cqw 3cqw;background:#edfbff;border:.46cqw solid #9acde5}
+.starStep{display:flex;align-items:center;min-height:9.8cqw;text-align:left;gap:2.5cqw;font-size:3.87cqw}
+.starStep+.starStep{border-top:.32cqw dashed #9acde5}
+.starStep>span{display:flex;justify-content:center;width:21cqw}
+.starStep img{width:6.35cqw;height:6.35cqw}
+.starStep.miss img{filter:grayscale(1);opacity:.58}
+.starStep.miss strong{color:#576579;text-decoration:line-through}
+.starStep.met strong{color:#06745e}
+.page-mission .missionTip{line-height:1.52;text-align:left;font-size:3.8cqw}
+.page-mission .starStatus{font-size:3.52cqw;color:#805032}
+.page-results .missionline,.pausedGoal{border-radius:3cqw;display:flex;align-items:center;gap:1.8cqw;line-height:1.39}
+.page-results .fullStars{justify-content:center;color:#09765a;background:linear-gradient(95deg,transparent,#beffe0 50%,transparent);padding:.35cqw 0}
+.fullStars img{width:6.8cqw;height:6.8cqw}
+.retryStar,.pausedGoal{justify-content:space-between;background:linear-gradient(#fff7d3,#ffe5a9);color:#77331c;box-shadow:0 .53cqw #cca05a,inset 0 .55cqw #fffad9;border:.44cqw solid #c57837;padding:1.85cqw 2.35cqw;text-align:left;font-size:3.67cqw}
+.retryStar>span,.pausedGoal>span{display:grid;gap:.43cqw;flex:1}
+.retryStar>span>span,.pausedGoal small{font-size:3.53cqw;color:#7a4b2d}
+.retryStar>b{border-radius:2cqw;background:#a94b1b;color:#fffada;padding:1.4cqw 1.9cqw;white-space:nowrap}
+.pausedGoal img{height:10.7cqw}
+.pausedGoal>b{font-size:6.6cqw}
+.inner .starCaution{background:#ffedbe;border-radius:2cqw;padding:1.4cqw 2cqw;color:#8b431c;font-size:3.52cqw}
+@container (min-aspect-ratio:54/100){
+ .page-mission .inner{gap:2.2cqw;padding-block:3cqw 4cqw}
+ .page-mission .starStep{min-height:9cqw}
+ .page-mission .starMail{padding-block:1.8cqw 2.5cqw}
+}
 #stored-count:empty{display:none}
 .slot{box-shadow:inset 0 1.1cqw #ac683a36,inset 0 1.65cqw .8cqw #77331f22,0 .65cqw #fffde5;background:linear-gradient(#f4deb1,#fff4de);border:.55cqw solid #a26536;border-radius:3.3cqw}
 .slot:not(.free){background:#e8fbff;border-color:#517fa8}
