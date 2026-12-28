@@ -85,6 +85,9 @@ with sync_playwright() as p:
                 assert tab.locator('#app').evaluate('e=>e.inert')
                 assert tab.locator('.turnPage .forward').is_visible()
                 assert tab.locator('.cinema p').inner_text()
+                if idx>0:
+                    assert tab.locator('.postHop').is_visible()
+                    assert tab.locator('.episode span').evaluate('e=>e.getBoundingClientRect().width<document.querySelector("#screen").clientWidth-4')
                 assert tab.evaluate("""()=>{
                   let r=e=>document.querySelector(e).getBoundingClientRect()
                   return r('.term').bottom < r('.lines p').top+1 &&
@@ -223,6 +226,34 @@ with sync_playwright() as p:
                 for _ in range(5):click(page,'pet')
                 assert page.locator('.piece:visible').count()==12
                 snap(page,'full')
+                # Pick a visible point inside each object, including the rug
+                # whose centre is intentionally under the otter.
+                for i in range(12):
+                    piece=page.locator('.piece.placed'+str(i))
+                    spot=piece.evaluate("""el=>{
+                       const r=el.getBoundingClientRect()
+                       for(const y of [.5,.75,.28,.88])for(const x of [.5,.25,.75,.15,.85]){
+                          const dx=r.left+r.width*x,dy=r.top+r.height*y
+                          if(document.elementFromPoint(dx,dy)?.closest('button')===el)return [dx,dy]
+                       }
+                    }""")
+                    assert spot,('covered',i)
+                    before=page.locator('#pieceNote').inner_text()
+                    page.touchscreen.tap(*spot)
+                    page.wait_for_function("t=>document.querySelector('#pieceNote').textContent!==t",arg=before,timeout=2600)
+                    assert page.locator('.piece:visible').count()==12
+                    page.wait_for_timeout(310)
+                assert not page.locator('.atNight').count()
+                assert saved(page)['journey']['lampOff']
+                page.reload()
+                click(page,'loft')
+                assert not page.locator('.atNight').count()
+                assert page.locator('.piece:visible').count()==12
+                snap(page,'morning')
+                click(page,'touchpiece-11')
+                assert page.locator('.atNight').count()==1
+                assert not saved(page)['journey']['lampOff']
+                print('PASS twelve interactive objects, room light and day-night saved independently')
                 click(page,'furnish-11')
                 assert page.locator('.tile[aria-pressed=true]').count()==11
                 snap(page,'day')
