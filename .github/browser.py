@@ -823,6 +823,15 @@ with sync_playwright() as p:
                 fix_game_seed(t)
                 t.evaluate("""mode=>{
                  window.pipes=[]
+                 window.directPackets=0
+                 if(window.RTCDataChannel){
+                  const send=RTCDataChannel.prototype.send
+                  RTCDataChannel.prototype.send=function(...args){
+                   const value=send.apply(this,args)
+                   if(typeof args[0]==='string'&&JSON.parse(args[0]).t==='data')window.directPackets++
+                   return value
+                  }
+                 }
                  if(mode.includes('broker'))window.RTCPeerConnection=undefined
                  else if(window.RTCPeerConnection){
                   const RTC=RTCPeerConnection
@@ -876,6 +885,7 @@ with sync_playwright() as p:
                     t.wait_for_selector('.handoff',timeout=20000)
                     t.wait_for_function("!document.getElementById('clockin') && !document.querySelector('#app').inert",timeout=16000)
                     t.evaluate('watchTurns()')
+                print('Route',stage,[t.evaluate("""()=>[document.querySelector('#route')?.innerText,pipes.map(p=>[p.iceConnectionState,p.connectionState,p.signalingState]),directPackets]""") for t in pair])
                 if not stage:snap(host,'start-relay')
                 assert not pair[1-stage%2].locator('.cargo:enabled').count()
                 for n,cell in enumerate(route.split()):
@@ -914,10 +924,14 @@ with sync_playwright() as p:
                     assert t.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).pairs && Object.values(JSON.parse(localStorage.getItem('bay.post.game.v1')).pairs)[0].best")==stage+1
                 print('PASS relay stage',stage+1,both[0],stats([s for s in play if s['level']==stage+1]),'direct',sum(x['direct'] for x in play))
             report={'measure':'pointerdown to DOM change in ms, median/p95/max','all':stats(play),'direct':stats([s for s in play if s['direct']]),'broker':stats([s for s in play if not s['direct']]),'samples':len(play),'passes':sum('handoff' in x for x in play),'removedRacks':swaps,'batched':sum(x['batched'] for x in play),'directPicks':sum(x['direct'] for x in play)}
+            report['directMessages']=sum(t.evaluate('directPackets') for t in pair)
             print('PASS relay timing',report)
+            print('Path counters',report['directPicks'],report['directMessages'])
             (dest/'timing.json').write_text(json.dumps({**report,'events':play},indent=2))
             assert report['samples']==108 and report['passes']==20
             assert min(x['peer'] for x in play)>=-2
+            if 'broker' in scenario:assert report['directPicks']==report['directMessages']==0
+            if 'cut' in scenario:assert 0<report['directPicks']<75 and report['directMessages']>0
             snap(friend,'both-finished')
             friend.close()
         if scenario in ('live','duel','relay'):

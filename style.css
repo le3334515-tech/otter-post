@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=e68ac21e98') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=21c7333251') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=986d392bac') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=154dd5b24e') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -318,6 +318,19 @@ input.code::placeholder{font-size:4.5cqw;letter-spacing:0}
 .rescue-pair b{font-size:5cqw}
 @media(prefers-reduced-motion:reduce){.home .mascots img{animation:none}}
 
+/* Small signal badge beside the pause button, outside the touch grid. */
+#route{position:absolute;left:11.4cqw;display:grid;justify-items:center;align-content:center;gap:.35cqw;min-width:9.5cqw;padding:.8cqw .82cqw;background:#0b355bec;border-radius:2.1cqw;color:white;font-size:2.75cqw;line-height:1.15;box-shadow:inset 0 .32cqw #ffffff62,0 .35cqw #10294048;pointer-events:none}
+#route i{display:flex;align-items:flex-end;gap:.46cqw;height:2.8cqw}
+#route b{background:#ffe18a;border-radius:.28cqw;width:1.22cqw;height:40%}
+#route b:nth-child(2){height:70%}
+#route b:last-child{height:100%}
+#route[data-link=direct] b{background:#81ffcf}
+#route[data-link=lag] b{background:#ff8868}
+.mode-relay .matchbar.incoming{background:linear-gradient(100deg,#fff6c6,#fffce4 67%,#ffdd79)}
+.mode-relay .matchbar.incoming .pips i:last-child{animation:nextUp .52s ease-in-out infinite alternate}
+.mode-relay .matchbar.receiving{background:linear-gradient(100deg,#a2f6d4,#ecffef 60%,#abf7da);animation:passFlash .43s ease-out both}
+@keyframes nextUp{to{transform:scale(1.26);box-shadow:0 0 0 .58cqw #fff,0 0 0 .96cqw #f99528}}
+@keyframes passFlash{from{box-shadow:inset 0 0 3cqw #25d197}to{box-shadow:inset 0 0 .5cqw #27ac8a80}}
 /* Floating post office. Stage anchors follow the usable portrait viewport. */
 body:before{background:linear-gradient(#0567c836,#06367072),url('./art/lagoon.svg') center 43%/cover;filter:blur(8px)}
 body:after{opacity:.48}
