@@ -21,7 +21,7 @@ def new(width=390,height=844,ent=None):
     page.on('console',lambda x:print('Console:',x.type,x.text[:130]) if x.type=='error' else None)
     print('GET',page.goto(ent or url,wait_until='domcontentloaded',timeout=40000).status)
     page.evaluate('document.fonts.ready')
-    if not ent and scenario not in ('story','story-webkit','panels','tour','tour-webkit') and page.locator('.cinema').count():
+    if (not ent or ent==url) and scenario not in ('story','story-webkit','panels','tour','tour-webkit') and page.locator('.cinema').count():
         page.locator('[data-do=leaveStory]').tap()
         page.wait_for_selector('.cinema',state='detached')
     return page
@@ -171,6 +171,8 @@ with sync_playwright() as p:
                 art_ready(page)
                 snap(page,'loft')
                 assert page.locator('.tile').count()==12 and page.locator('.tile.mine').count()==1
+                click(page,'pet')
+                assert '阿浪' in page.locator('#pieceNote').inner_text()
                 click(page,'furnish-0')
                 assert saved(page)['journey']['placed']==[0]
                 snap(page,'rug')
@@ -218,6 +220,7 @@ with sync_playwright() as p:
                 for i in range(12):
                     click(page,'furnish-'+str(i))
                 assert page.locator('.tile[aria-pressed=true]').count()==12
+                for _ in range(5):click(page,'pet')
                 assert page.locator('.piece:visible').count()==12
                 snap(page,'full')
                 click(page,'furnish-11')

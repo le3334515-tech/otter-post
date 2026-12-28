@@ -703,7 +703,6 @@ body:after{opacity:.48}
 .sailorSide{right:-2.2%;rotate:5deg}
 .companion:not(.speaking){scale:.88;bottom:10.7%}
 .companion.speaking{z-index:3}
-.storyCast .speaker .head{animation-duration:2.1s}
 .keel{position:absolute;bottom:-6%;width:110%;left:-5%;height:33%;z-index:5;pointer-events:none}
 .keel .boat{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .story-0 .keel{animation:easyFloat 4s infinite ease-in-out}
@@ -867,3 +866,48 @@ body:after{opacity:.48}
  .lines p{font-size:2.42cqh}
  .companion{bottom:11.5%}
 }
+/* Each decisive beat has its own gesture. Never delay the next tap. */
+.lines p{text-wrap:balance}
+.storyCast .speaking .head{animation-duration:2.54s}
+.speaking use[href="#ot-grin"],.speaking .head ellipse[cy="253"],.speaking .head ellipse[cy="261"]{transform-box:fill-box;transform-origin:50% 25%;animation:talk .53s .18s 3 ease-in-out}
+.speaking .head ellipse[cy="261"]{transform-origin:50% -55%}
+.uncork,.awayMail{position:absolute;inset:0;z-index:2;pointer-events:none}
+.uncork img,.awayMail img{position:absolute}
+.glassDown{inset:2% 3% auto;width:94%;height:82%;animation:uncork .49s ease-in both}
+.corkUp{left:23%;top:7%;width:24%;animation:corkOut .68s ease-out both}
+.uncork i{position:absolute;top:6%;left:32%;height:12%;width:6.5%;border-radius:58% 49% 57% 49%;background:#83ffff;border:.49cqw solid #fff9cc;rotate:-20deg;animation:spout .51s both}
+.uncork i:nth-of-type(2){rotate:23deg;animation-delay:.03s}
+.uncork i:nth-of-type(3){rotate:-61deg;animation-delay:.06s}
+.uncork+.souvenir .propArt{animation-name:readLetter,drift;animation-delay:.075s,.6s}
+.awayMail img{inset:7% 7%;width:86%;animation:letGo .7s ease-out both}
+.letter .propArt{top:-4%}
+.atlas img,.atlas svg,.littleFriend,.towerLight img{position:absolute;inset:0;width:100%;height:100%}
+.atlas svg path{stroke-dasharray:1;animation:connectStars .82s .31s both}
+.towerLight{top:-13%;height:101%}
+.towerLight i{position:absolute;width:8%;aspect-ratio:1;left:46%;top:20%;color:#fff3a2;border-radius:50%;background:currentColor;animation:beam 1.93s infinite}
+.listening .toEar{position:absolute;top:38%;left:-7%;width:44%;rotate:-26deg;animation:toEar .72s .05s cubic-bezier(.19,.79,.4,1.12) both}
+.souvenir .listening .echo{top:42%;left:-6%;width:43%;rotate:-15deg}
+.listening .littleFriend{animation:listen 2.7s infinite ease-in-out}
+.souvenir .starburst{position:absolute;inset:-25%;background:repeating-conic-gradient(#fff7ba82 0 10deg,transparent 10deg 25deg);mask-image:radial-gradient(ellipse,#000,transparent 68%);animation:fan 15s linear infinite}
+.souvenir.skyline .propArt{width:102%;left:-1%;top:-9%}
+.cinema.story-1 .souvenir.map .propArt{top:-5%}
+.souvenir.plane .propArt{top:-2%;left:-7%}
+.story-4[data-action="visitor"] .storyCast .companion{scale:.83}
+.reduced .uncork,.reduced .awayMail,.reduced .echo{display:none}
+.atHome{padding:0;cursor:pointer;isolation:isolate}
+.atHome:after{content:"";position:absolute;inset:-7%}
+.cutaway.playingDisc:after,.cutaway.playingDisc:before{position:absolute;content:"";top:73%;left:11%;width:3.2%;height:3.4%;border-radius:50%;border:.38cqw solid #ebffff;background:#50c9ff75;z-index:5;animation:singBubble 3.1s ease-in infinite;pointer-events:none}
+.cutaway.playingDisc:before{animation-delay:-1.2s;left:15%;scale:.7}
+#screen.reduced .cutaway.playingDisc:after,#screen.reduced .cutaway.playingDisc:before{display:none}
+@keyframes talk{0%,42%,82%,100%{scale:1}25%{scale:.88 .32}67%{scale:1.06 .61}}
+@keyframes uncork{0%{transform:translateY(0) rotate(0)}22%{transform:translateY(7%) rotate(9deg)}100%{transform:translate(-20%,45%) rotate(-32deg) scale(.55);opacity:0}}
+@keyframes corkOut{0%{transform:rotate(-20deg);opacity:1}31%{transform:translate(-112%,-150%) rotate(-206deg);opacity:1}100%{transform:translate(-260%,183%) rotate(-430deg);opacity:0}}
+@keyframes spout{0%{transform:translateY(0) scale(.3);opacity:0}26%{transform:translateY(-152%) scale(1);opacity:1}100%{transform:translateY(-239%) scale(.52);opacity:0}}
+@keyframes readLetter{0%{transform:translate(-23%,24%) rotate(-26deg) scale(.11);opacity:0}60%{transform:translate(-6%,-9%) rotate(6deg) scale(1.03);opacity:1}100%{transform:none}}
+@keyframes letGo{from{transform:rotate(-11deg);opacity:1}23%{transform:translate(-12%,2%) rotate(-16deg) scale(.71)}to{transform:translate(160%,-135%) rotate(42deg) scale(.12);opacity:0}}
+@keyframes connectStars{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}
+@keyframes listen{0%,100%{rotate:0}30%,60%{rotate:-8deg}}
+@keyframes toEar{from{translate:66% -28%;scale:1.7}to{translate:0 0;scale:1}}
+@keyframes fan{to{transform:rotate(360deg)}}
+@keyframes singBubble{0%{translate:0 0;opacity:0}22%{opacity:.9}55%{translate:143% -203%}100%{translate:88% -444%;opacity:0}}
+
