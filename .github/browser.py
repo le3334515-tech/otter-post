@@ -1024,8 +1024,13 @@ with sync_playwright() as p:
             observed=page.evaluate('probe.report()')
             print('music output',observed)
             (dest/'music.json').write_text(json.dumps(observed,indent=2))
-            assert observed['delayMs']>=5900 and observed['live']==1
-            print('PASS reproduced full-track startup delay',observed['delayMs'])
+            assert 0 <= observed['delayMs'] < 1400 and observed['first'] < observed['released']
+            assert observed['live']==1 and len(observed['starts'])==2
+            small,full=observed['starts']
+            assert abs(small['period']-2*240/165)<.0002 and abs(full['period']-32*240/165)<.0002
+            assert abs((full['when']-small['when'])-full['offset'])<.002
+            assert 'end' in small and 'end' not in full
+            print('PASS music plays before full track and hands off on beat',observed['delayMs'])
         if scenario in ('audio','praise','tour','relay-film'):
             import base64
             page.add_init_script("""(()=>{
