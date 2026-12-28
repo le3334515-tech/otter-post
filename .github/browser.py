@@ -13,7 +13,7 @@ if url=='local':
     url='http://127.0.0.1:8123/'
 errors=[]
 def new(width=390,height=844,ent=None):
-    opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario in ('praise','tour') else {}
+    opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario in ('praise','tour','relay-film') else {}
     ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=width<700,has_touch=True,locale='zh-CN',**opt)
     page=ctx.new_page()
     page.set_default_timeout(15000 if scenario.endswith('webkit') else 8500)
@@ -458,7 +458,7 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
-        if scenario in ('audio','praise','tour'):
+        if scenario in ('audio','praise','tour','relay-film'):
             import base64
             page.add_init_script("""(()=>{
                 const connect=AudioNode.prototype.connect, start=AudioBufferSourceNode.prototype.start
@@ -806,7 +806,7 @@ with sync_playwright() as p:
                 click(tab,'classic')
                 snap(tab,'board'+str(w))
                 tab.close()
-        if scenario.startswith(('handoff','split-')):
+        if scenario.startswith(('handoff','split-')) or scenario=='relay-film':
             import math
             # Two browser contexts, each with its own profile. Only the random
             # board seed is fixed. Measure input and observer times on a common
@@ -816,6 +816,78 @@ with sync_playwright() as p:
                 '21 20 00 22 01 02 11 12 02 10 00 01 21 22 01 12 20 22 11 00 21 20 02 00 02 10 10 11 22 12 11 10 12 20 21 01',
                 '02 21 00 22 10 12 11 20 01 22 12 20 01 00 11 10 12 02 02 21 11 01 00 10 10 12 20 11 02 01 00 21 02 22 01 21 22 12 00 00 02 20 21 22 20 10 11 01'
             ]
+        if scenario=='relay-film':
+            host=page
+            click(host,'relay')
+            click(host,'create')
+            host.wait_for_function("document.querySelector('#network')?.textContent.includes('邀请')",timeout=24000)
+            code=host.locator('#roomCode').inner_text()
+            guest=new(390,844,url+'#room='+code)
+            pair=[host,guest]
+            for t in pair:t.wait_for_selector('[data-do=ready]',timeout=26000)
+            host.wait_for_function("meter.clips.length===4 && meter.ctx.state==='running'",timeout=19000)
+            for t in pair:click(t,'ready')
+            for t in pair:t.wait_for_selector('#clockin')
+            start=host.evaluate("()=>{meter.rec.start();meter.zero=meter.ctx.currentTime;return performance.timeOrigin+performance.now()}")
+            def marker():
+                stamps=[]
+                for t in pair:
+                    stamps.append(t.evaluate("""()=>{
+                        let flag=document.createElement('div')
+                        flag.style.cssText='background:#fa05ef;position:fixed;top:0;left:0;width:40px;height:40px;z-index:4000'
+                        document.body.append(flag)
+                        setTimeout(()=>flag.remove(),330)
+                        return performance.timeOrigin+performance.now()
+                    }"""))
+                return stamps
+            flash=marker()
+            for t in pair:
+                t.wait_for_selector('#clockin',state='detached',timeout=16000)
+                t.evaluate("""()=>{
+                 let time=()=>performance.timeOrigin+performance.now()
+                 window.sample={start:time(),inputs:[],changes:[]}
+                 const bar=document.querySelector('.matchbar')
+                 new MutationObserver(()=>{
+                    const n=(Number(bar.querySelector('strong')?.textContent.match(/[0-9]+/)?.[0]||1)-1)*5+bar.querySelectorAll('.pips .off').length
+                    if(!n||n<=sample.changes.length)return
+                    while(n>sample.changes.length)sample.changes.push({at:time(),live:!!document.querySelector('.cargo:enabled')})
+                 }).observe(bar,{childList:true,subtree:true,attributes:true,characterData:true})
+                 document.addEventListener('pointerdown',e=>{
+                  const target=e.target.closest('.cargo')
+                  if(target&&!target.disabled)sample.inputs.push({at:time(),seq:sample.changes.length+1,x:e.clientX,y:e.clientY})
+                 },true)
+                }""")
+            host.wait_for_function('meter.live===1 && meter.sample()>.002',timeout=20000)
+            host.wait_for_timeout(600)
+            for n,cell in enumerate(paths[0].split()):
+                lead=(n//5)%2
+                active=pair[lead]
+                active.locator('#g'+cell+':enabled').tap()
+                if n%5==4:
+                    pair[1-lead].wait_for_selector('.cargo:enabled')
+                    assert not active.locator('.cargo:enabled').count()
+                active.wait_for_timeout(495 if n%5==4 else (334,303,388,378,310)[n%5])
+            for t in pair:
+                t.wait_for_selector('.page-results',timeout=20000)
+                assert '一起下班' in t.locator('.page-results h2').inner_text()
+            host.wait_for_timeout(2050)
+            endmarker=marker()
+            samples=[t.evaluate('sample') for t in pair]
+            assert sum(len(s['inputs']) for s in samples)==24 and all(len(s['changes'])==24 for s in samples)
+            for n in (5,10,15,20):
+                assert samples[(n//5)%2]['changes'][n-1]['live']
+                assert not samples[1-(n//5)%2]['changes'][n-1]['live']
+            host.wait_for_timeout(600)
+            track=host.evaluate('meter.recording()')
+            (dest/'combo.webm').write_bytes(base64.b64decode(track))
+            info=host.evaluate('({zero:meter.zero,calls:meter.calls,peak:meter.peak,starts:meter.starts})')
+            assert info['peak']<.95
+            (dest/'relay.json').write_text(json.dumps(dict(start=start,flash=flash,endmarker=endmarker,samples=samples,info=info),indent=2))
+            guestvid=guest.video
+            guest.context.close()
+            guestvid.save_as(str(dest/'guest.webm'))
+            guestvid.delete()
+            print('PASS simultaneous screen recording, 24 real taps, 4 passes, 8 orders and actual host audio',info['peak'])
         if scenario.startswith('split-'):
             # Each role runs in a separate browser on a separate cloud runner.
             # The ephemeral test room is the only shared input. Never combine
@@ -904,7 +976,7 @@ with sync_playwright() as p:
                   document.querySelector('.sheet .close').click()
                  }
                  const mute=()=>performance.now()<window.muteUntil
-                 if(mode.includes('loss')||mode.includes('slow')){
+                 if(mode.includes('handoff-loss')||mode.includes('slow')){
                   const wsSend=WebSocket.prototype.send
                   WebSocket.prototype.send=function(...args){
                    if(mute()){dropCount++;return}
@@ -963,7 +1035,7 @@ with sync_playwright() as p:
                   const down=e=>{
                    const target=e.target.closest('.cargo')
                    if(target&&!target.disabled&&!target.closest('[inert]')){
-                    if(mode.includes('loss')&&record.changes.length%5===4)window.muteUntil=performance.now()+50
+                    if(mode.includes('handoff-loss')&&record.changes.length%5===4)window.muteUntil=performance.now()+50
                     if(mode.includes('slow')&&record.changes.length%5===4)window.muteUntil=performance.now()+315
                     record.inputs.push({at:epoch(),id:target.id,seq:record.changes.length+1,direct:localSignal?.dataset.link==='direct'})
                    }
@@ -1519,7 +1591,7 @@ with sync_playwright() as p:
     finally:
         snap(page,'last')
         print(errors)
-        if scenario in ('praise','tour'):
+        if scenario in ('praise','tour','relay-film'):
             ctx=page.context
             vid=page.video
             ctx.close()
