@@ -963,6 +963,69 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
+        if scenario in ('music-start','music-start-webkit'):
+            # Measure actual music reaching the final mix, with every effect disabled.
+            # Hold the full track in the page so no timing depends on CI's bandwidth.
+            page.add_init_script("""(()=>{
+                const key='bay.post.game.v1',save=JSON.parse(localStorage.getItem(key))
+                save.settings.sound=false
+                localStorage.setItem(key,JSON.stringify(save))
+                const a=window.probe={requests:[],starts:[],levels:[],live:0,states:[],events:[]}
+                const full=new Promise(complete=>a.release=()=>{a.released=performance.now();complete()})
+                const original=window.fetch.bind(window)
+                window.fetch=async(u,...opts)=>{
+                    if(!String(u).includes('shortcuts-165.mp3'))return original(u,...opts)
+                    a.requests.push(performance.now())
+                    await full
+                    return original(u,...opts)
+                }
+                document.addEventListener('click',e=>{
+                    const action=e.target.closest('[data-do]')?.dataset.do
+                    if(action)a.events.push([action,performance.now()])
+                    if(action==='classic'&&!a.tap){a.tap=performance.now();setTimeout(a.release,6000)}
+                },true)
+                const connect=AudioNode.prototype.connect,start=AudioBufferSourceNode.prototype.start
+                AudioNode.prototype.connect=function(to,...args){
+                    if(to===this.context.destination&&!a.ctx){
+                        const ctx=a.ctx=this.context,an=ctx.createAnalyser()
+                        an.fftSize=1024
+                        connect.call(this,an)
+                        ctx.addEventListener('statechange',()=>a.states.push([ctx.state,performance.now()]))
+                        const samples=new Float32Array(an.fftSize)
+                        setInterval(()=>{
+                            an.getFloatTimeDomainData(samples)
+                            let e=0
+                            for(const v of samples)e+=v*v
+                            const rms=Math.sqrt(e/samples.length),t=performance.now()
+                            a.levels.push([t,rms,ctx.currentTime])
+                            if(a.tap&&!a.first&&rms>.002)a.first=t
+                        },10)
+                    }
+                    return connect.call(this,to,...args)
+                }
+                AudioBufferSourceNode.prototype.start=function(when,offset,...args){
+                    if(this.loop){
+                        a.live++
+                        const node={period:this.loopEnd-this.loopStart,offset:offset-this.loopStart,when,at:performance.now(),rate:this.playbackRate.value}
+                        a.starts.push(node)
+                        this.addEventListener('ended',()=>{node.end=performance.now();a.live--})
+                    }
+                    return start.call(this,when,offset,...args)
+                }
+                a.report=()=>({version:new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('b'),
+                     tap:a.tap,released:a.released,delayMs:a.first-a.tap,starts:a.starts,live:a.live,states:a.states,
+                     requests:a.requests,events:a.events,first:a.first,peakRms:Math.max(...a.levels.map(v=>v[1]))})
+            })()""")
+            page.reload(wait_until='domcontentloaded')
+            click(page,'classic')
+            page.wait_for_selector('.cargo.guide')
+            page.wait_for_function('probe.first && probe.starts.some(n=>n.period>45)',timeout=23000)
+            page.wait_for_timeout(450)
+            observed=page.evaluate('probe.report()')
+            print('music output',observed)
+            (dest/'music.json').write_text(json.dumps(observed,indent=2))
+            assert observed['delayMs']>=5900 and observed['live']==1
+            print('PASS reproduced full-track startup delay',observed['delayMs'])
         if scenario in ('audio','praise','tour','relay-film'):
             import base64
             page.add_init_script("""(()=>{
