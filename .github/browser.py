@@ -806,7 +806,7 @@ with sync_playwright() as p:
                 click(tab,'classic')
                 snap(tab,'board'+str(w))
                 tab.close()
-        if scenario.startswith('handoff'):
+        if scenario.startswith(('handoff','split-')):
             import math
             # Two browser contexts, each with its own profile. Only the random
             # board seed is fixed. Measure input and observer times on a common
@@ -816,6 +816,61 @@ with sync_playwright() as p:
                 '21 20 00 22 01 02 11 12 02 10 00 01 21 22 01 12 20 22 11 00 21 20 02 00 02 10 10 11 22 12 11 10 12 20 21 01',
                 '02 21 00 22 10 12 11 20 01 22 12 20 01 00 11 10 12 02 02 21 11 01 00 10 10 12 20 11 02 01 00 21 02 22 01 21 22 12 00 00 02 20 21 22 20 10 11 01'
             ]
+        if scenario.startswith('split-'):
+            # Each role runs in a separate browser on a separate cloud runner.
+            # The ephemeral test room is the only shared input. Never combine
+            # their local timestamp readings into a one-way delay.
+            side=0 if scenario.startswith('split-host') else 1
+            code=os.environ['TAPS']
+            alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+            assert len(code)==6 and all(c in alphabet for c in code)
+            if not side:
+                fix_game_seed(page)
+                page.evaluate("""numbers=>{
+                 const rand=crypto.getRandomValues.bind(crypto)
+                 crypto.getRandomValues=x=>{if(x instanceof Uint8Array&&x.length===6){x.set(numbers);return x}
+                  return rand(x)}
+                }""",[alphabet.index(c) for c in code])
+                click(page,'relay')
+                click(page,'create')
+                page.wait_for_selector('#roomCode')
+                assert page.locator('#roomCode').inner_text()==code
+            else:
+                page=new(360,740,url+'#room='+code)
+            page.wait_for_selector('[data-do=ready]',timeout=139000)
+            items=[]
+            for stage,route in enumerate(paths):
+                click(page,'rematch' if stage else 'ready')
+                page.wait_for_selector('.handoff',timeout=28000)
+                page.wait_for_function("!document.getElementById('clockin') && !document.querySelector('#app').inert",timeout=16000)
+                links=[]
+                steps=route.split()
+                for n in range(0,len(steps),5):
+                    if (stage+n//5)%2!=side:continue
+                    page.wait_for_function("""turn=>{
+                      const label=document.querySelector('.handoff strong')
+                      return label?.textContent.includes('第 '+turn+' 轮')&&!!document.querySelector('.cargo:enabled')&&label.textContent.includes('轮到你了')
+                    }""",arg=n//5+1,timeout=23000)
+                    links.append(page.locator('#route span').inner_text())
+                    if n<10:snap(page,'my-turn-'+str(stage+1))
+                    for cell in steps[n:n+5]:
+                        page.locator('#g'+cell+':enabled').tap()
+                        page.wait_for_timeout(99)
+                    if n+5<len(steps):assert not page.locator('.cargo:enabled').count()
+                page.wait_for_selector('[data-do=poster]',timeout=27000)
+                assert '一起下班' in page.locator('.sheet h2').inner_text()
+                assert page.evaluate("Object.values(JSON.parse(localStorage.getItem('bay.post.game.v1')).pairs)[0].best")==stage+1
+                result=page.locator('.receipt>div').evaluate_all("els=>els.map(el=>[el.querySelector('strong').innerText,el.querySelector('small').innerText])")
+                count=[int(r[0].split()[0]) for r in result]
+                totals=[int(r[0].split()[3]) for r in result]
+                assert sum(count)==len(steps) and sum(totals)==8+stage*4,(count,totals)
+                print('PASS split round',side,stage+1,links,count,totals)
+                snap(page,'two-computers-'+str(stage+1))
+                items.append(dict(level=stage+1,links=links,results=result,picks=count,orders=totals))
+            (dest/'split.json').write_text(json.dumps({'side':side,'stages':items},ensure_ascii=False,indent=2))
+            page.wait_for_timeout(3000)
+            print('PASS independent cloud peer',side)
+        if scenario.startswith('handoff'):
             host=page
             friend=new(360,740)
             pair=[host,friend]
