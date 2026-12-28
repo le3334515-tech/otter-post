@@ -471,6 +471,12 @@ body:after{opacity:.48}
 .sunflash,.shout,.shard,.crownWave{position:absolute}
 .sunflash{width:110%;height:115%;background:radial-gradient(ellipse,#fff8ab 0%,#fffab588 35%,transparent 71%);z-index:-1}
 .shout{width:66%;height:80%;z-index:3;filter:drop-shadow(0 1cqw .3cqw #06366452)}
+.shout:not(.ready){opacity:0}
+.quickWord{font:italic 1000 min(9.6cqw,5.2cqh)/1 "Arial Black",Arial,sans-serif;position:absolute;z-index:3;color:#fff6a1;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:1.45cqw #174475;text-shadow:0 1.21cqw #163362,0 .62cqw #e77621;letter-spacing:-.038em;rotate:-5deg}
+.tier-1 .quickWord{color:#b1f9ff}
+.tier-2 .quickWord{color:#ffceb8}
+.tier-3 .quickWord{font-size:min(7.25cqw,4.17cqh)}
+.shout.ready+.quickWord{display:none}
 .tier-2 .shout{width:87%}
 .tier-3 .shout{width:96%}
 .shard{width:5.4cqw;height:5.4cqw;z-index:0}

@@ -430,6 +430,34 @@ with sync_playwright() as p:
             snap(page,'same-dock')
             print('PASS cross-tap compression, multiple bag orders, no hidden dock or lost pick')
 
+        if scenario=='fallback':
+            # Force just the four voice cards to be unavailable on a fresh load.
+            # The text, feedback timing and scoring must still work.
+            page.route('**/art/cheer-*.webp',lambda route:route.abort())
+            page.reload()
+            click(page,'classic')
+            for i in range(12):
+                page.locator('.cargo.guide').first.tap()
+                page.wait_for_timeout(310)
+                if i in [6,11]:
+                    word=page.locator('.quickWord')
+                    assert word.is_visible()
+                    assert word.inner_text()==('Good!' if i==6 else 'Great!')
+                    assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
+                    page.screenshot(path=dest/('offline-'+str(i)+'.png'))
+            page.wait_for_selector('[data-do=next]')
+            assert page.locator('.medals .lit').count()==3
+            click(page,'home')
+            click(page,'help')
+            click(page,'practice')
+            page.wait_for_timeout(530)
+            page.locator('.cargo.guide').first.tap()
+            page.wait_for_timeout(305)
+            word=page.locator('.quickWord')
+            assert word.is_visible() and word.inner_text()=='Unbelievable!'
+            assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
+            page.screenshot(path=dest/'offline-top.png')
+            print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
         if scenario in ('audio','praise','tour'):
             import base64
             page.add_init_script("""(()=>{
@@ -580,6 +608,7 @@ with sync_playwright() as p:
                     name=milestones[i]
                     assert page.locator('#praise .shout').get_attribute('alt')==name
                     assert page.locator('#praise .shout').evaluate('el=>el.complete && el.naturalWidth>150')
+                    assert not page.locator('#praise .quickWord').is_visible()
                     assert page.locator('#praise').evaluate("e=>e.getBoundingClientRect().bottom<document.querySelector('.storage').getBoundingClientRect().top")
                     page.screenshot(path=dest/('tier-'+name[:-1]+'.png'))
                     print('PASS',i,name,page.evaluate('meter.calls.at(-1)'))
