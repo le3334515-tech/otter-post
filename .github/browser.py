@@ -1201,7 +1201,7 @@ with sync_playwright() as p:
                 heard()
                 v=page.evaluate('probe.report()')
                 assert v['live']==1 and len(v['starts'])==1 and v['starts'][0]['period']<3
-                assert v['delayMs']<1400 and 'delivered' not in v
+                assert 0<=v['delayMs']<1400 and v.get('delivered') is None and v.get('decodedFull') is None,v
                 trials.append(v)
             observed['coldTaps']=trials
             print('PASS repeated cold taps before transfer, ms',[r['delayMs'] for r in trials])
