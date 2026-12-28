@@ -963,7 +963,7 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
-        if scenario in ('wake','wake-webkit','wake-cost-webkit','wake-cost'):
+        if scenario in ('wake','wake-webkit'):
             # Keep voices, UI sounds and effects enabled. Measure the BGM
             # branch immediately before the final summing node, excluding SFX.
             page.add_init_script("""(()=>{
@@ -973,7 +973,7 @@ with sync_playwright() as p:
                 if(mode==='quiet')save.settings={...save.settings,sound:false,music:false}
                 else save.settings={...save.settings,sound:true,music:true}
                 localStorage.setItem(key,JSON.stringify(save))
-                const a=window.testBed={mode,events:[],frames:[],starts:[],inputs:[],states:[],requests:[],samples:[],contexts:0}
+                const a=window.testBed={mode,frames:[],starts:[],inputs:[],states:[],requests:[],samples:[],contexts:0}
                 const fetchOrig=window.fetch.bind(window)
                 window.fetch=(url,...args)=>{
                     if(String(url).includes('shortcuts-165.mp3')){
@@ -994,21 +994,32 @@ with sync_playwright() as p:
                             a.states.push([clock(),this.context.state,this.context.currentTime])
                         })
                     }
-                    if(this instanceof GainNode && to instanceof WaveShaperNode && !a.an){
+                    if(this instanceof GainNode && to instanceof WaveShaperNode && a.an?.context!==this.context){
                         const an=a.an=this.context.createAnalyser()
-                        an.fftSize=1024
+                        // Retain up to 32k mixed frames, so a busy paint does not
+                        // count as audio device latency. Stop polling after proof.
+                        an.fftSize=32768
                         connect.call(this,an)
-                        const buf=new Float32Array(1024)
-                        setInterval(()=>{
+                        const buf=new Float32Array(an.fftSize)
+                        const timer=setInterval(()=>{
+                            if(!a.tap)return
                             an.getFloatTimeDomainData(buf)
+                            const tick=[clock(),0,this.context.currentTime],sr=this.context.sampleRate
                             let sum=0
-                            for(const v of buf)sum+=v*v
-                            const rms=Math.sqrt(sum/buf.length)
-                            const tick=[clock(),rms,this.context.currentTime]
+                            for(let i=buf.length-1024;i<buf.length;i++)sum+=buf[i]*buf[i]
+                            tick[1]=Math.sqrt(sum/1024)
                             a.samples.push(tick)
-                            if(a.tap&&!a.first&&rms>.002){
+                            if(tick[1]>.002){
                                 a.first=tick
                                 a.output=this.context.getOutputTimestamp?.()
+                                const ix=buf.findIndex(x=>Math.abs(x)>.002)
+                                const start=a.starts[0]
+                                const onset=tick[2]-(buf.length-ix)/sr
+                                a.history={rate:sr,firstIndex:ix,retainedMs:1000*buf.length/sr,
+                                    // If the leading samples fell out of the window
+                                    // do not claim a measured onset time.
+                                    audioOnsetMs:ix<128||!start?null:+((onset-start[1])*1000).toFixed(1)}
+                                clearInterval(timer)
                             }
                         },8)
                     }
@@ -1017,6 +1028,12 @@ with sync_playwright() as p:
                 AudioBufferSourceNode.prototype.start=function(...args){
                     if(this.loop)a.starts.push([clock(),this.context.currentTime,this.loopEnd-this.loopStart,args[1]-this.loopStart])
                     return start.apply(this,args)
+                }
+                a.audible=()=>{
+                    if(!a.an||a.ctx.state!=='running')return false
+                    const samples=new Float32Array(a.an.fftSize)
+                    a.an.getFloatTimeDomainData(samples)
+                    return samples.subarray(-1024).some(x=>Math.abs(x)>.002)
                 }
                 const draw=()=>{
                     a.frames.push([clock(),!!document.querySelector('.cargo')])
@@ -1043,34 +1060,16 @@ with sync_playwright() as p:
                     return {version:new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('b'),
                         mode,contexts:a.contexts,inputs:a.inputs,states:a.states,starts:a.starts,tap:t,
                         scheduleMs:duration(start?.[0]),firstMeasuredMs:duration(wall),firstAudioTime:ctx,
-                        audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
+                        history:a.history,audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
                         nextTimerMs:duration(a.timer),firstFrameMs:duration(a.raf),nextFrameMs:duration(a.after),
                         firstBoardMs:duration(a.frames.find(e=>e[1])?.[0]),firstSamples:a.samples.filter(e=>e[0]>=t).slice(0,6),
                         requests:a.requests.length}
                 }
             })()""")
             records=[]
-            styles={
-                'control':'',
-                'cargo':'.board .rack .cargo img {filter:none!important}',
-                'tray':'.board :is(.packed .item,.carton,.cardboard,.ticket img) {filter:none!important}',
-                'actor':'.board :is(.actor,.actor .otter,.shout,.dialogue,.host) {filter:none!important}',
-                'rack':'.board :is(.storage,.storage *) {filter:none!important}',
-                'filter':'.board, .board *, .board *:after, .board *:before {filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
-                'animation':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important}',
-                'panorama':'.board .panorama{display:none!important}',
-                'shadows':'.board, .board *, .board *:after, .board *:before {box-shadow:none!important;text-shadow:none!important}',
-                'bare':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
-            }
-            names=['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']
-            if scenario.startswith('wake-cost'):
-                names=['direct']+list(styles)+list(styles)[::-1]+list(styles)
-            for name in names:
+            for name in ['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']:
                 page.evaluate("mode=>sessionStorage.setItem('wake-mode',mode)",name)
                 page.reload(wait_until='domcontentloaded',timeout=40000)
-                if scenario.startswith('wake-cost'):
-                    page.add_style_tag(content=styles.get(name) or ':root{}')
-                    page.evaluate("document.fonts.ready")
                 if name=='story':
                     for i in range(2):click(page,'read')
                     assert page.evaluate('testBed.starts.length===0')
@@ -1091,8 +1090,64 @@ with sync_playwright() as p:
                     assert row['contexts']==1 and len(row['starts'])==1 and row['requests']==1
                     assert row['scheduleMs']>=0 and row['firstMeasuredMs']>=0
                 else:
-                    assert row['requests']==0 and len(row['starts'])==0
+                    assert row['contexts']==0 and row['requests']==0 and len(row['starts'])==0
+                    assert not row['firstSamples'] and row['firstMeasuredMs'] is None
             print('PASS isolated music from UI and cheer sounds with normal effects, keyboard and opening story')
+            # Music and sound disabled on a cold load must not grab the output device.
+            for k in ('pause','ingameSettings','toggle-music','toggle-sound','back','resume'):click(page,k)
+            page.wait_for_function("testBed.contexts===1 && testBed.starts.length===1 && testBed.audible()")
+            print('PASS double mute did not create audio, both toggles restore output')
+            # Simulate a device that refuses to resume until the tap is released.
+            page.evaluate("""async()=>{
+                const a=testBed,ctx=a.ctx,resume=ctx.resume.bind(ctx)
+                a.delivery=[];a.retries=[]
+                for(const type of ['pointerdown','pointerup','touchend','click'])
+                    document.addEventListener(type,e=>a.delivery.push(type),true)
+                ctx.resume=()=>{
+                    const step=a.delivery.at(-1)
+                    a.retries.push([step||'timer',performance.now()])
+                    if(step==='pointerup'||step==='touchend'){a.unlocked=step;return resume()}
+                    return Promise.reject(new DOMException('Requires release','NotAllowedError'))
+                }
+                await ctx.suspend()
+            }""")
+            page.wait_for_function("testBed.ctx.state==='suspended' && testBed.retries.length")
+            before=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).active.seq")
+            page.locator('.cargo.guide').first.tap()
+            page.wait_for_function('testBed.audible() && testBed.unlocked',timeout=4500)
+            page.wait_for_timeout(220)
+            after=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).active.seq")
+            assert after==before+1
+            recovery=page.evaluate('({events:testBed.delivery,attempts:testBed.retries,release:testBed.unlocked,loops:testBed.starts.length,contexts:testBed.contexts})')
+            assert recovery['loops']==recovery['contexts']==1
+            recovery['picks']=after-before
+            print('PASS recovery at pointer or touch release with exactly one pick',recovery)
+            page.evaluate("""async()=>{
+                const a=testBed
+                a.before=a.ctx.currentTime-a.starts[0][1]
+                await a.ctx.close()
+            }""")
+            page.wait_for_function("testBed.contexts===2 && testBed.starts.length===2 && testBed.audible()",timeout=5500)
+            closed=page.evaluate('({before:testBed.before,after:testBed.starts[1][3],requests:testBed.requests.length,loops:testBed.starts.length,contexts:testBed.contexts,states:testBed.states})')
+            assert closed['requests']==1 and abs(closed['before']%(2*240/165)-closed['after'])<.08,closed
+            print('PASS recovery after a closed device, preserved position and no extra fetch',closed)
+            # Keep a pending suspend() until after pageshow, like a fast app switch.
+            page.evaluate("""async()=>{
+                const a=testBed,c=a.ctx,save=c.suspend.bind(c)
+                let done
+                c.suspend=()=>new Promise(resolve=>{done=()=>save().then(resolve)})
+                window.dispatchEvent(new Event('pagehide'))
+                window.dispatchEvent(new Event('pageshow'))
+                await done()
+                c.suspend=save
+            }""")
+            page.wait_for_function("testBed.starts.length===3 && testBed.audible()",timeout=5000)
+            page.wait_for_timeout(260)
+            shown=page.evaluate("({contexts:testBed.contexts,loops:testBed.starts.length,requests:testBed.requests.length,state:testBed.ctx.state})")
+            assert shown=={'contexts':2,'loops':3,'requests':1,'state':'running'}
+            report={'version':records[0]['version'],'touch':recovery,'closed':closed,'pageReturn':shown}
+            (dest/'recovery.json').write_text(json.dumps(report,indent=2))
+            print('PASS recovery from pagehide and pageshow before delayed suspension',shown)
         if scenario in ('music-start','music-start-webkit'):
             # Measure actual music reaching the final mix, with every effect disabled.
             # Hold the full track in the page so no timing depends on CI's bandwidth.
@@ -1249,9 +1304,12 @@ with sync_playwright() as p:
             assert page.evaluate("probe.starts.length===2")
             commit('retry')
             print('PASS data saver, failed first fetch, automatic retry, suspended audio device')
+            def muted_start():
+                click(page,'classic')
+                page.wait_for_timeout(450)
+                assert page.evaluate("!probe.ctx && !probe.levels.length && !probe.live && !probe.starts.length && !probe.requests.length")
             reset('muted')
-            click(page,'classic')
-            silent()
+            muted_start()
             assert page.evaluate('probe.requests.length===0 && probe.starts.length===0')
             toggle()
             heard()
@@ -1262,8 +1320,7 @@ with sync_playwright() as p:
             assert page.evaluate("probe.starts.length===1 && !JSON.parse(localStorage.getItem('bay.post.game.v1')).settings.music")
             commit('muted')
             reset('persist')
-            click(page,'classic')
-            silent()
+            muted_start()
             assert page.evaluate('!probe.requests.length && !probe.starts.length')
             toggle()
             heard()
