@@ -973,6 +973,8 @@ with sync_playwright() as p:
                 if(mode==='retry')Object.defineProperty(navigator,'connection',{value:{saveData:true}})
                 if(mode==='muted')save.settings.music=false
                 if(mode==='story'){save.journey.intro=false;save.active=null}
+                if(mode==='cold-3'&&window.OfflineAudioContext)
+                    OfflineAudioContext.prototype.decodeAudioData=()=>new Promise(()=>{})
                 if(mode==='restart'){
                     Object.defineProperty(window,'OfflineAudioContext',{value:undefined})
                     Object.defineProperty(window,'webkitOfflineAudioContext',{value:undefined})
@@ -985,6 +987,7 @@ with sync_playwright() as p:
                     if(!String(u).includes('shortcuts-165.mp3'))return original(u,...opts)
                     a.requests.push(performance.now())
                     if(mode==='retry'&&a.requests.length===1)return new Response(null,{status:503})
+                    if(mode==='outage'&&!a.backOnline)throw TypeError('no music connection')
                     await full
                     const res=await original(u,...opts),get=res.arrayBuffer.bind(res)
                     res.arrayBuffer=async()=>{const data=await get();a.delivered=performance.now();return data}
@@ -1008,6 +1011,21 @@ with sync_playwright() as p:
                         const ctx=a.ctx=this.context,an=ctx.createAnalyser()
                         an.fftSize=1024
                         connect.call(this,an)
+                        if(mode==='capture'){
+                            const out=ctx.createMediaStreamDestination(),chunks=[]
+                            connect.call(this,out)
+                            const rec=new MediaRecorder(out.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:160000})
+                            rec.ondataavailable=e=>chunks.push(e.data)
+                            a.recording=()=>new Promise(done=>{
+                                rec.onstop=()=>{
+                                    const reader=new FileReader()
+                                    reader.onload=()=>done(reader.result.split(',')[1])
+                                    reader.readAsDataURL(new Blob(chunks))
+                                }
+                                rec.stop()
+                            })
+                            rec.start()
+                        }
                         ctx.addEventListener('statechange',()=>a.states.push([ctx.state,performance.now()]))
                         const samples=new Float32Array(an.fftSize)
                         setInterval(()=>{
@@ -1174,6 +1192,51 @@ with sync_playwright() as p:
             assert page.evaluate("probe.starts.length===1 && probe.first-probe.tap<1400")
             commit('ready')
             print('PASS full music ready before launch uses one source and skips the short loop')
+            # Repeat cold taps with the request still held, including a loaded
+            # game where the platform's optional offline decoder never answers.
+            trials=[]
+            for attempt in range(4):
+                reset('cold-'+str(attempt))
+                click(page,'classic')
+                heard()
+                v=page.evaluate('probe.report()')
+                assert v['live']==1 and len(v['starts'])==1 and v['starts'][0]['period']<3
+                assert v['delayMs']<1400 and 'delivered' not in v
+                trials.append(v)
+            observed['coldTaps']=trials
+            print('PASS repeated cold taps before transfer, ms',[r['delayMs'] for r in trials])
+            if scenario=='music-start':
+                import base64
+                reset('capture')
+                click(page,'classic')
+                heard()
+                page.wait_for_function('probe.ctx.currentTime-probe.starts[0].when>6.35')
+                release()
+                full()
+                page.wait_for_timeout(1800)
+                data=page.evaluate('probe.recording()')
+                (dest/'music.webm').write_bytes(base64.b64decode(data))
+                commit('capture')
+                print('PASS recorded the live mix through two short loops and full music switch')
+            reset('outage')
+            click(page,'classic')
+            heard()
+            for i in range(12):
+                assert page.evaluate('probe.live===1 && probe.starts.length===1 && probe.levels.at(-1)[1]>.0001')
+                page.locator('.cargo.guide').first.tap()
+                page.wait_for_timeout(345)
+            page.wait_for_selector('[data-do=next]')
+            silent()
+            assert page.evaluate('probe.requests.length>=2 && !probe.decodedFull')
+            click(page,'next')
+            heard()
+            assert page.evaluate('probe.starts.length===2 && probe.starts[1].period<3')
+            page.evaluate("()=>{probe.backOnline=true;window.dispatchEvent(new Event('online'))}")
+            release()
+            full()
+            assert page.evaluate('probe.starts.length===3 && probe.starts[2].offset>=8*240/165-.01')
+            commit('outage')
+            print('PASS no full music for the entire first board, victory silence, new round and reconnect')
         if scenario in ('audio','praise','tour','relay-film'):
             import base64
             page.add_init_script("""(()=>{
