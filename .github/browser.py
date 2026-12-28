@@ -826,8 +826,27 @@ with sync_playwright() as p:
                  window.directPackets=0
                  window.dropCount=0
                  window.muteUntil=0
+                 window.timeLog=[]
+                 window.receiveLog=[]
+                 function watchData(channel){
+                  channel.addEventListener('message',evt=>{
+                   const p=JSON.parse(evt.data)
+                   if(p.t==='data'&&p.log?.length)receiveLog.push([p.log.at(-1)[4]+1,performance.timeOrigin+performance.now()])
+                  })
+                  return channel
+                 }
+                 if(mode.includes('light')){
+                  const style=document.createElement('style')
+                  style.textContent='.board *,#fx *{filter:none!important} .board .belt{animation:none}body:before{display:none}'
+                  document.head.append(style)
+                 }
+                 if(mode.includes('quiet')){
+                  document.querySelector('[data-do=settings]').click()
+                  document.querySelector('[data-do*="motion"]').click()
+                  document.querySelector('.sheet .close').click()
+                 }
                  const mute=()=>performance.now()<window.muteUntil
-                 if(mode.includes('loss')){
+                 if(mode.includes('loss')||mode.includes('slow')){
                   const wsSend=WebSocket.prototype.send
                   WebSocket.prototype.send=function(...args){
                    if(mute()){dropCount++;return}
@@ -838,6 +857,10 @@ with sync_playwright() as p:
                   const send=RTCDataChannel.prototype.send
                   RTCDataChannel.prototype.send=function(...args){
                    if(mute()){dropCount++;return}
+                   if(typeof args[0]==='string'){
+                    const p=JSON.parse(args[0])
+                    if(p.pause)timeLog.push(p.pause)
+                   }
                    const value=send.apply(this,args)
                    if(typeof args[0]==='string'&&JSON.parse(args[0]).t==='data')window.directPackets++
                    return value
@@ -847,14 +870,23 @@ with sync_playwright() as p:
                  else if(window.RTCPeerConnection){
                   const RTC=RTCPeerConnection
                   window.RTCPeerConnection=class extends RTC {
-                   constructor(...opts){super(...opts);pipes.push(this)}
+                   constructor(...opts){super(...opts);pipes.push(this);this.addEventListener('datachannel',e=>watchData(e.channel))}
+                   createDataChannel(...opts){return watchData(super.createDataChannel(...opts))}
                   }
                  }
                  const epoch=()=>performance.timeOrigin+performance.now()
                  window.watchTurns=()=>{
                   const bar=document.querySelector('.matchbar')
                   const sheet=document.querySelector('.storage')
-                  const record=window.traceTurns={inputs:[],changes:[],replacements:0}
+                  timeLog.length=receiveLog.length=0
+                  const record=window.traceTurns={inputs:[],changes:[],replacements:0,gaps:[]}
+                  let prior,request
+                  const frame=now=>{
+                   if(prior)record.gaps.push(now-prior)
+                   prior=now
+                   request=requestAnimationFrame(frame)
+                  }
+                  request=requestAnimationFrame(frame)
                   const localSignal=document.querySelector('#route')
                   const route=document.querySelector('.location')
                   if(localSignal)record.overlap=localSignal.getBoundingClientRect().right>route.getBoundingClientRect().left+1
@@ -874,11 +906,12 @@ with sync_playwright() as p:
                    const target=e.target.closest('.cargo')
                    if(target&&!target.disabled&&!target.closest('[inert]')){
                     if(mode.includes('loss')&&record.changes.length%5===4)window.muteUntil=performance.now()+50
+                    if(mode.includes('slow')&&record.changes.length%5===4)window.muteUntil=performance.now()+315
                     record.inputs.push({at:epoch(),id:target.id,seq:record.changes.length+1,direct:localSignal?.dataset.link==='direct'})
                    }
                   }
                   document.addEventListener('pointerdown',down,true)
-                  window.stopTurns=()=>{a.disconnect();b.disconnect();document.removeEventListener('pointerdown',down,true);return record}
+                  window.stopTurns=()=>{a.disconnect();b.disconnect();document.removeEventListener('pointerdown',down,true);cancelAnimationFrame(request);return {...record,timeLog,receiveLog}}
                  }
                 }""",scenario)
             click(host,'relay')
@@ -896,6 +929,8 @@ with sync_playwright() as p:
             def stats(samples):
                 return {x:pct([m[x] for m in samples if x in m]) for x in ['local','peer','handoff']}
             swaps=0
+            rAF=[]
+            paused=[]
             for stage,route in enumerate(paths):
                 for t in pair:click(t,'rematch' if stage else 'ready')
                 for t in pair:
@@ -929,7 +964,10 @@ with sync_playwright() as p:
                 entries=[t.evaluate('stopTurns()') for t in pair]
                 assert sum(len(x['inputs']) for x in entries)==len(route.split()),entries
                 assert all(len(x['changes'])==len(route.split()) for x in entries),entries
+                pauses=[0]+[z[1] for z in sorted(set(tuple(z) for d in entries for z in d['timeLog']))]
+                paused.extend([v-u for u,v in zip(pauses,pauses[1:])])
                 for i,data in enumerate(entries):
+                    rAF.extend(data['gaps'])
                     assert not data.get('overlap',False)
                     for touch in data['inputs']:
                         n=touch['seq']
@@ -937,6 +975,10 @@ with sync_playwright() as p:
                         z=entries[1-i]['changes'][n-1]
                         assert touch['id']=='g'+route.split()[n-1]
                         sample=dict(level=stage+1,seq=n,local=round(a['when']-touch['at'],3),peer=round(z['when']-touch['at'],3),direct=touch['direct'],batched=z['batched'])
+                        when=next((at for seq,at in entries[1-i]['receiveLog'] if seq==n),None)
+                        if when:
+                            sample['toDirectEvent']=round(when-touch['at'],3)
+                            sample['peerUpdate']=round(z['when']-when,3)
                         if n%5==0 and n<len(route.split()):
                             assert z['live'] and not a['live'],(sample,z,a)
                             sample['handoff']=sample['peer']
@@ -950,12 +992,19 @@ with sync_playwright() as p:
             report={'measure':'pointerdown to DOM change in ms, median/p95/max','all':stats(play),'direct':stats([s for s in play if s['direct']]),'broker':stats([s for s in play if not s['direct']]),'samples':len(play),'passes':sum('handoff' in x for x in play),'removedRacks':swaps,'batched':sum(x['batched'] for x in play),'directPicks':sum(x['direct'] for x in play)}
             report['directMessages']=sum(t.evaluate('directPackets') for t in pair)
             report['drops']=sum(t.evaluate('dropCount') for t in pair)
+            report['directArrival']=pct([e['toDirectEvent'] for e in play if 'toDirectEvent' in e])
+            report['frameIntervals']=pct(rAF)
+            report['freezeCount']=len(paused)
+            report['freezeMS']=pct(paused)
+            print('Measured time',report['directArrival'],report['frameIntervals'],len(paused),report['freezeMS'])
             print('PASS relay timing',report)
             print('Path counters',report['directPicks'],report['directMessages'])
             (dest/'timing.json').write_text(json.dumps({**report,'events':play},indent=2))
             assert report['samples']==108 and report['passes']==20
             assert min(x['peer'] for x in play)>=-2
             if 'loss' in scenario:assert report['drops']>=20
+            if 'slow' in scenario:assert report['drops']>=20 and len(paused)==20 and min(paused)>265,paused
+            if scenario=='handoff':assert len(paused)==20,paused
             if 'broker' in scenario:assert report['directPicks']==report['directMessages']==0
             if 'cut' in scenario:assert 0<report['directPicks']<75 and report['directMessages']>0
             if scenario=='handoff':assert report['directPicks']>=72 and report['directMessages']>0
