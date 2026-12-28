@@ -963,7 +963,7 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
-        if scenario in ('wake','wake-webkit'):
+        if scenario in ('wake','wake-webkit','wake-cost-webkit','wake-cost'):
             # Keep voices, UI sounds and effects enabled. Measure the BGM
             # branch immediately before the final summing node, excluding SFX.
             page.add_init_script("""(()=>{
@@ -973,7 +973,7 @@ with sync_playwright() as p:
                 if(mode==='quiet')save.settings={...save.settings,sound:false,music:false}
                 else save.settings={...save.settings,sound:true,music:true}
                 localStorage.setItem(key,JSON.stringify(save))
-                const a=window.testBed={mode,frames:[],starts:[],inputs:[],states:[],requests:[],samples:[],contexts:0}
+                const a=window.testBed={mode,events:[],frames:[],starts:[],inputs:[],states:[],requests:[],samples:[],contexts:0}
                 const fetchOrig=window.fetch.bind(window)
                 window.fetch=(url,...args)=>{
                     if(String(url).includes('shortcuts-165.mp3')){
@@ -996,30 +996,19 @@ with sync_playwright() as p:
                     }
                     if(this instanceof GainNode && to instanceof WaveShaperNode && !a.an){
                         const an=a.an=this.context.createAnalyser()
-                        // Retain up to 32k mixed frames, so a busy paint does not
-                        // count as audio device latency. Stop polling after proof.
-                        an.fftSize=32768
+                        an.fftSize=1024
                         connect.call(this,an)
-                        const buf=new Float32Array(an.fftSize)
-                        const timer=setInterval(()=>{
-                            if(!a.tap)return
+                        const buf=new Float32Array(1024)
+                        setInterval(()=>{
                             an.getFloatTimeDomainData(buf)
-                            const tick=[clock(),0,this.context.currentTime],sr=this.context.sampleRate
                             let sum=0
-                            for(let i=buf.length-1024;i<buf.length;i++)sum+=buf[i]*buf[i]
-                            tick[1]=Math.sqrt(sum/1024)
+                            for(const v of buf)sum+=v*v
+                            const rms=Math.sqrt(sum/buf.length)
+                            const tick=[clock(),rms,this.context.currentTime]
                             a.samples.push(tick)
-                            if(tick[1]>.002){
+                            if(a.tap&&!a.first&&rms>.002){
                                 a.first=tick
                                 a.output=this.context.getOutputTimestamp?.()
-                                const ix=buf.findIndex(x=>Math.abs(x)>.002)
-                                const start=a.starts[0]
-                                const onset=tick[2]-(buf.length-ix)/sr
-                                a.history={rate:sr,firstIndex:ix,retainedMs:1000*buf.length/sr,
-                                    // If the leading samples fell out of the window
-                                    // do not claim a measured onset time.
-                                    audioOnsetMs:ix<128||!start?null:+((onset-start[1])*1000).toFixed(1)}
-                                clearInterval(timer)
                             }
                         },8)
                     }
@@ -1054,16 +1043,34 @@ with sync_playwright() as p:
                     return {version:new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('b'),
                         mode,contexts:a.contexts,inputs:a.inputs,states:a.states,starts:a.starts,tap:t,
                         scheduleMs:duration(start?.[0]),firstMeasuredMs:duration(wall),firstAudioTime:ctx,
-                        history:a.history,audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
+                        audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
                         nextTimerMs:duration(a.timer),firstFrameMs:duration(a.raf),nextFrameMs:duration(a.after),
                         firstBoardMs:duration(a.frames.find(e=>e[1])?.[0]),firstSamples:a.samples.filter(e=>e[0]>=t).slice(0,6),
                         requests:a.requests.length}
                 }
             })()""")
             records=[]
-            for name in ['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']:
+            styles={
+                'control':'',
+                'cargo':'.board .rack .cargo img {filter:none!important}',
+                'tray':'.board :is(.packed .item,.carton,.cardboard,.ticket img) {filter:none!important}',
+                'actor':'.board :is(.actor,.actor .otter,.shout,.dialogue,.host) {filter:none!important}',
+                'rack':'.board :is(.storage,.storage *) {filter:none!important}',
+                'filter':'.board, .board *, .board *:after, .board *:before {filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+                'animation':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important}',
+                'panorama':'.board .panorama{display:none!important}',
+                'shadows':'.board, .board *, .board *:after, .board *:before {box-shadow:none!important;text-shadow:none!important}',
+                'bare':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+            }
+            names=['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']
+            if scenario.startswith('wake-cost'):
+                names=['direct']+list(styles)+list(styles)[::-1]+list(styles)
+            for name in names:
                 page.evaluate("mode=>sessionStorage.setItem('wake-mode',mode)",name)
                 page.reload(wait_until='domcontentloaded',timeout=40000)
+                if scenario.startswith('wake-cost'):
+                    page.add_style_tag(content=styles.get(name) or ':root{}')
+                    page.evaluate("document.fonts.ready")
                 if name=='story':
                     for i in range(2):click(page,'read')
                     assert page.evaluate('testBed.starts.length===0')
