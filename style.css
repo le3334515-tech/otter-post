@@ -718,14 +718,14 @@ body:after{opacity:.48}
 .board.speedy .belt>i{animation-duration:1.6s}
 .board.rapid .belt>i{animation-duration:.52s}
 @keyframes sortingBelt{from{transform:translate3d(0,0,0)}to{transform:translate3d(20.858cqw,0,0)}}
-/* Keep the linework on networked boards without filtering every mobile frame. */
+/* Reuse baked shadows and slot silhouettes without filtering each mobile frame. */
 @media(max-width:580px) and (orientation:portrait){body:before,body:after{display:none}}
 .rack .cargo img.baked,.board:is(.mode-relay,.mode-duel) :is(.backline .shadow img,.ticket img,.carton,.cardboard,.actor .otter,.packed .item,.shout),
 #screen:has(.mode-relay,.mode-duel) #fx :is(.dispatch,.packed .item,.aircheck){filter:none!important}
-.board.withGuides:is(.mode-relay,.mode-duel) .inside[style] .packed:not(.filled) .item{visibility:hidden}
-.board.withGuides:is(.mode-relay,.mode-duel) .inside[style] .packed:not(.filled):after{content:"";position:absolute;bottom:1%;height:95%;aspect-ratio:1;background:url('./art/slot-guides.webp') var(--silhouette) 50% /600% 100% no-repeat;opacity:.4}
+.board.withGuides .inside[style] .packed:not(.filled) .item{visibility:hidden}
+.board.withGuides .inside[style] .packed:not(.filled):after{content:"";position:absolute;bottom:1%;height:95%;aspect-ratio:1;background:url('./art/slot-guides.webp') var(--silhouette) 50% /600% 100% no-repeat;opacity:.4}
 .board:is(.mode-relay,.mode-duel) .rack .backline .shadow img{opacity:.79}
-.board:is(.mode-relay,.mode-duel) .rack{contain:layout style}
+.board .rack{contain:layout style}
 .board:is(.mode-relay,.mode-duel) .actor{will-change:transform}
 
 

@@ -1063,7 +1063,8 @@ with sync_playwright() as p:
                         history:a.history,audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
                         nextTimerMs:duration(a.timer),firstFrameMs:duration(a.raf),nextFrameMs:duration(a.after),
                         firstBoardMs:duration(a.frames.find(e=>e[1])?.[0]),firstSamples:a.samples.filter(e=>e[0]>=t).slice(0,6),
-                        requests:a.requests.length}
+                        baked:document.querySelectorAll('.cargo img.baked').length,
+                        guides:!!document.querySelector('.board.withGuides'),requests:a.requests.length}
                 }
             })()""")
             records=[]
@@ -1102,10 +1103,10 @@ with sync_playwright() as p:
                 const a=testBed,ctx=a.ctx,resume=ctx.resume.bind(ctx)
                 a.delivery=[];a.retries=[]
                 for(const type of ['pointerdown','pointerup','touchend','click'])
-                    window.addEventListener(type,e=>a.delivery.push(type),true)
+                    window.addEventListener(type,e=>{a.current=e;a.delivery.push(type)},true)
                 ctx.resume=()=>{
-                    const step=a.delivery.at(-1)
-                    a.retries.push([step||'timer',performance.now()])
+                    const step=a.current?.eventPhase?a.current.type:'timer'
+                    a.retries.push([step,performance.now()])
                     if(step==='pointerup'||step==='touchend'){a.unlocked=step;return resume()}
                     return Promise.reject(new DOMException('Requires release','NotAllowedError'))
                 }
@@ -1921,6 +1922,9 @@ with sync_playwright() as p:
                 if 'artloss' in scenario:
                     t.route('**/art/cargo-*.webp',reject_art)
                     t.route('**/art/slot-guides.webp',reject_art)
+                    # Install before the solo warm-up as well as room creation.
+                    t.reload(wait_until='domcontentloaded')
+                    if t.locator('.cinema').count():click(t,'leaveStory')
                 fix_game_seed(t)
                 t.evaluate("""mode=>{
                  window.pipes=[]
