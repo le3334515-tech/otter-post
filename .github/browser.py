@@ -963,6 +963,118 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
+        if scenario in ('wake','wake-webkit'):
+            # Keep voices, UI sounds and effects enabled. Measure the BGM
+            # branch immediately before the final summing node, excluding SFX.
+            page.add_init_script("""(()=>{
+                const key='bay.post.game.v1',save=JSON.parse(localStorage.getItem(key))
+                const mode=sessionStorage.getItem('wake-mode')||'direct'
+                if(mode==='story'){save.journey.intro=false;save.active=null}
+                if(mode==='quiet')save.settings={...save.settings,sound:false,music:false}
+                else save.settings={...save.settings,sound:true,music:true}
+                localStorage.setItem(key,JSON.stringify(save))
+                const a=window.testBed={mode,events:[],frames:[],starts:[],inputs:[],states:[],requests:[],samples:[],contexts:0}
+                const fetchOrig=window.fetch.bind(window)
+                window.fetch=(url,...args)=>{
+                    if(String(url).includes('shortcuts-165.mp3')){
+                        a.requests.push(performance.now())
+                        // Keep the full network transfer out of all startup timings.
+                        return new Promise(()=>{})
+                    }
+                    return fetchOrig(url,...args)
+                }
+                const connect=AudioNode.prototype.connect,start=AudioBufferSourceNode.prototype.start
+                const clock=()=>performance.now()
+                AudioNode.prototype.connect=function(to,...args){
+                    if(to===this.context.destination){
+                        a.ctx=this.context
+                        a.contexts++
+                        a.states.push([clock(),a.ctx.state,a.ctx.currentTime])
+                        this.context.addEventListener('statechange',()=>{
+                            a.states.push([clock(),this.context.state,this.context.currentTime])
+                        })
+                    }
+                    if(this instanceof GainNode && to instanceof WaveShaperNode && !a.an){
+                        const an=a.an=this.context.createAnalyser()
+                        an.fftSize=1024
+                        connect.call(this,an)
+                        const buf=new Float32Array(1024)
+                        setInterval(()=>{
+                            an.getFloatTimeDomainData(buf)
+                            let sum=0
+                            for(const v of buf)sum+=v*v
+                            const rms=Math.sqrt(sum/buf.length)
+                            const tick=[clock(),rms,this.context.currentTime]
+                            a.samples.push(tick)
+                            if(a.tap&&!a.first&&rms>.002){
+                                a.first=tick
+                                a.output=this.context.getOutputTimestamp?.()
+                            }
+                        },8)
+                    }
+                    return connect.call(this,to,...args)
+                }
+                AudioBufferSourceNode.prototype.start=function(...args){
+                    if(this.loop)a.starts.push([clock(),this.context.currentTime,this.loopEnd-this.loopStart,args[1]-this.loopStart])
+                    return start.apply(this,args)
+                }
+                const draw=()=>{
+                    a.frames.push([clock(),!!document.querySelector('.cargo')])
+                    if(a.frames.length<1200)requestAnimationFrame(draw)
+                }
+                requestAnimationFrame(draw)
+                for(const kind of ['pointerdown','pointerup','click','touchend','keydown']){
+                    document.addEventListener(kind,e=>{
+                        const action=e.target.closest('[data-do]')?.dataset.do
+                        if(!action)return
+                        const t=clock()
+                        a.inputs.push([kind,action,t,navigator.userActivation?.isActive])
+                        if(kind==='click'&&(action==='classic'||(action==='read'&&document.querySelector('.cinema')?.dataset.page==='2'))&&!a.tap){
+                            a.tap=t
+                            setTimeout(()=>a.timer=clock(),0)
+                            requestAnimationFrame(()=>{a.raf=clock();requestAnimationFrame(()=>a.after=clock())})
+                        }
+                    },true)
+                }
+                a.report=()=>{
+                    const t=a.tap,[wall,rms,ctx]=a.first||[]
+                    const start=a.starts[0]
+                    const duration=x=>x===undefined?null:+(x-t).toFixed(1)
+                    return {version:new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('b'),
+                        mode,contexts:a.contexts,inputs:a.inputs,states:a.states,starts:a.starts,tap:t,
+                        scheduleMs:duration(start?.[0]),firstMeasuredMs:duration(wall),firstAudioTime:ctx,
+                        audioElapsedMs:start?Math.round(1000*(ctx-start[1])):null,output:a.output,
+                        nextTimerMs:duration(a.timer),firstFrameMs:duration(a.raf),nextFrameMs:duration(a.after),
+                        firstBoardMs:duration(a.frames.find(e=>e[1])?.[0]),firstSamples:a.samples.filter(e=>e[0]>=t).slice(0,6),
+                        requests:a.requests.length}
+                }
+            })()""")
+            records=[]
+            for name in ['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']:
+                page.evaluate("mode=>sessionStorage.setItem('wake-mode',mode)",name)
+                page.reload(wait_until='domcontentloaded',timeout=40000)
+                if name=='story':
+                    for i in range(2):click(page,'read')
+                    assert page.evaluate('testBed.starts.length===0')
+                    click(page,'read')
+                elif name=='keyboard':
+                    page.locator('[data-do=classic]').focus()
+                    page.keyboard.press('Enter')
+                else:click(page,'classic')
+                page.wait_for_selector('.cargo.guide')
+                if name!='quiet':
+                    page.wait_for_function('testBed.first && testBed.after',timeout=8000)
+                else:page.wait_for_timeout(550)
+                row=page.evaluate('testBed.report()')
+                print('probe',name,row)
+                records.append(row)
+                (dest/'wake.json').write_text(json.dumps(records,indent=2))
+                if name!='quiet':
+                    assert row['contexts']==1 and len(row['starts'])==1 and row['requests']==1
+                    assert row['scheduleMs']>=0 and row['firstMeasuredMs']>=0
+                else:
+                    assert row['requests']==0 and len(row['starts'])==0
+            print('PASS isolated music from UI and cheer sounds with normal effects, keyboard and opening story')
         if scenario in ('music-start','music-start-webkit'):
             # Measure actual music reaching the final mix, with every effect disabled.
             # Hold the full track in the page so no timing depends on CI's bandwidth.
