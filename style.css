@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=2cf49f4a39') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=a0395901e5') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=e4697186dd') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=8408f9ca28') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -493,6 +493,8 @@ body:after{opacity:.48}
 #mission{display:flex;flex:1;min-width:0;flex-direction:column;gap:min(1cqw,.52cqh);justify-content:center;height:95%}
 .missionCopy{display:flex;align-items:baseline;justify-content:space-between;gap:.7cqw;font-size:min(4.12cqw,2.42cqh);text-shadow:var(--ds)}
 #goalCount{font-variant-numeric:tabular-nums;color:var(--goalText);font-size:min(4.5cqw,2.62cqh);line-height:1.15;transform-origin:90% 75%}
+.goal[data-kind=clean][data-phase=active] #goalCount{font-size:min(3.89cqw,2.36cqh);letter-spacing:-.025em}
+.goal[data-kind=clean][data-phase=active] #objective{font-size:min(3.95cqw,2.35cqh)}
 .goalTrack,.mailProgress{display:block;position:relative;height:min(2.15cqw,1.12cqh);background:#092349;box-shadow:0 .27cqw #77a5c794,inset 0 .35cqw #041d3c;border-radius:5cqw;overflow:hidden}
 .goalTrack>i,.mailProgress>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(var(--gloss) 0 22%,var(--gold) 30%,var(--fill));transform-origin:left;transition:transform .28s cubic-bezier(.18,.85,.35,1)}
 .goalTrack:after{content:"";position:absolute;inset:0;background:linear-gradient(106deg,transparent 34%,#fff9 50%,transparent 64%);transform:translateX(-120%);animation:mailGlint .82s .29s ease-out backwards}

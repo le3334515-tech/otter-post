@@ -503,6 +503,22 @@ with sync_playwright() as p:
             assert page.locator('.medals .lit').count()==3
             print('PASS guided backfill, pause and earn three stars')
             load_game()
+            # Play the same 54 valid moves with deliberate breaks every four shipments.
+            for i,key in enumerate(proof2):
+                click(page,'take-'+'-'.join(key))
+                a=data()['active']
+                if a and a['combo']>=4:advance_time(13000)
+            page.wait_for_selector('.retryStar')
+            assert page.locator('.medals .lit').count()==2
+            expect(page.locator('.retryStar')).to_contain_text('最高 4 连，还差 2 连')
+            assert data()['stars']['2']==2
+            expect(page.locator('.retryStar')).to_contain_text('补星')
+            snap(page,'missed-two')
+            click(page,'retry')
+            expect(page.locator('#goalCount')).to_have_text('0 / 6 连')
+            assert data()['active']['level']==2 and data()['stars']['2']==2
+            print('PASS 54 taps with clock breaks, 2-star explanation and one-tap retry')
+            load_game()
             expect(page.locator('#lead')).to_contain_text('6 连单')
             expect(page.locator('#goalCount')).to_have_text('0 / 6 连')
             geometry('current')
@@ -522,6 +538,8 @@ with sync_playwright() as p:
                     if not page.locator('.goal.saw').count():
                         page.evaluate("document.querySelector('.goal').classList.add('saw')")
                         expect(page.locator('#goalCount')).to_have_text('3 / 6 连')
+                        page.wait_for_timeout(1440)
+                        page.locator('.goal').evaluate('e=>e.blur()')
                         snap(page,'half')
                         click(page,'mission')
                         snap(page,'half-guide')
@@ -547,21 +565,26 @@ with sync_playwright() as p:
             snap(page,'won')
             assert data()['stars']['2']==3
             print('PASS 54 taps, fixed highest chain across reload, achievement, pause navigation and 3-star receipt')
-            load_game()
-            # Play the same 54 valid moves with deliberate breaks every four shipments.
-            for i,key in enumerate(proof2):
-                click(page,'take-'+'-'.join(key))
+            # Revisit a previously cleared level at the last valid shipment.
+            def finishing_move(n,continued=False):
+                load_game(n)
                 a=data()['active']
-                if a and a['combo']>=4:advance_time(13000)
-            page.wait_for_selector('.retryStar')
-            assert page.locator('.medals .lit').count()==2
-            expect(page.locator('.retryStar')).to_contain_text('最高 4 连，还差 2 连')
+                a.update(done=a['total']-1,shipped=a['total']-1,seq=35,actions=35,rows=[[[0,None,None]],[],[]],
+                    locks=[0,0,0],orders=[dict(id=a['total']-1,type=0,have=2,need=3),None],queue=[],bag=[],tray=[None]*5,
+                    high=4,combo=0,revivals=int(continued))
+                load_game(n,a)
+                click(page,'take-0-0')
+                page.wait_for_selector('.retryStar')
+            finishing_move(2)
             assert data()['stars']['2']==3
-            snap(page,'missed-two')
-            click(page,'retry')
-            expect(page.locator('#goalCount')).to_have_text('0 / 6 连')
-            assert data()['active']['level']==2 and data()['stars']['2']==3
-            print('PASS 54 taps with clock breaks, 2-star explanation and retry preserves prior best')
+            expect(page.locator('.retryStar')).to_contain_text('再挑战')
+            expect(page.locator('.page-results')).to_contain_text('本关最佳 3 星')
+            snap(page,'kept-best')
+            finishing_move(2,True)
+            assert page.locator('.medals .lit').count()==1 and data()['stars']['2']==3
+            expect(page.locator('.retryStar')).to_contain_text('续关')
+            snap(page,'one-star')
+            print('PASS one- and two-star finishes do not lower a saved three-star best')
             load_game(3)
             phase('active')
             click(page,'mission')
@@ -579,6 +602,11 @@ with sync_playwright() as p:
             phase('missed')
             expect(page.locator('#objective')).to_have_text('已超时')
             snap(page,'timeout')
+            click(page,'pause')
+            click(page,'exit')
+            page.reload()
+            click(page,'classic')
+            phase('missed')
             click(page,'mission')
             expect(page.locator('.starMail>strong')).to_contain_text('超出')
             snap(page,'timeout-detail')
@@ -607,6 +635,16 @@ with sync_playwright() as p:
             assert page.locator('.order').count()==3
             snap(page,'extra-missed')
             print('PASS clean objective warns before assist, cancellation is free, extra dock and prop have distinct explanations')
+            load_game(201)
+            crowded=data()['active']
+            crowded.update(done=23,seq=69,actions=69)
+            load_game(201,crowded)
+            geometry('clean-long')
+            expect(page.locator('#goalCount')).to_have_text('23/24')
+            load_game(27)
+            geometry('speed-long')
+            load_game(50)
+            geometry('streak-long')
             load_game(6)
             geometry('burst')
             load_game(10)
