@@ -1,5 +1,6 @@
 Otter Post • Island edition
-Courier characters, game graphics and animation are original drawings for this project.
+Open and sealed shipping cartons: artwork supplied by the Otter Post art team, adapted for the hinged packing animation.
+The couriers, scenery, icons and other game graphics are original drawings for this project.
 Good / Great / Amazing / Unbelievable are synthesized spoken cues (en-US-AnaNeural), with original processing and Web Audio effects.
 
 Shortcuts — Zane Little (2023)

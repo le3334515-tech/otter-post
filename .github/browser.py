@@ -62,9 +62,66 @@ def fix_game_seed(page):
     }""")
 proof2="20 22 10 00 02 11 01 01 12 00 02 01 21 11 20 21 22 21 02 20 22 20 22 12 00 21 22 21 20 10 00 11 01 02 02 12 01 22 20 21 00 00 10 01 11 12 10 10 12 11 02 10 12 11".split()
 with sync_playwright() as p:
-    browser=p.webkit.launch() if scenario=='webkit' else p.chromium.launch(args=['--enable-unsafe-swiftshader'])
+    browser=p.webkit.launch() if scenario=='webkit' or scenario.endswith('-webkit') else p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
+        if scenario in ('cartons','cartons-webkit'):
+            click(page,'classic')
+            def take_guide(tab):
+                tab.locator('.cargo.guide').first.tap()
+            def jump(tab,ms):
+                tab.evaluate("""ms=>{const list=document.querySelectorAll('#fx .dispatch')
+                    for(const box of list){
+                        for(const a of box.getAnimations({subtree:true})){a.pause();a.currentTime=ms}
+                    }
+                }""",ms)
+            def dockshot(tab,name,box=True):
+                rect=tab.locator('#orders').bounding_box()
+                rect['height']+=tab.locator('.belt').bounding_box()['height']
+                tab.screenshot(path=dest/(name+'.png'), clip=rect if box else None)
+            page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
+            snap(page,'empty')
+            for j in range(3):
+                take_guide(page)
+                page.wait_for_timeout(220)
+                dockshot(page,'fill-'+str(j))
+            assert page.locator('#o0 .packed.filled').count()==2
+            take_guide(page)
+            page.wait_for_selector('#fx .dispatch')
+            assert page.locator('#fx .dispatch .packed.filled').count()==3
+            assert page.locator('#o0 .ticket strong').inner_text()=='1 / 3'
+            # Scrub the real shipment tracks without changing the order or score.
+            for ms in (157,236,298,351,422,563,705,840,970):
+                jump(page,ms)
+                dockshot(page,'parcel-'+str(ms))
+                if ms==422:dockshot(page,'stamp',False)
+                if ms==705:
+                    r=page.locator('#fx .dispatch').bounding_box()
+                    band=page.locator('.belt').bounding_box()
+                    assert band['y']<r['y']+r['height']<band['y']+band['height']+1
+                    dockshot(page,'belt',False)
+            page.evaluate("document.querySelectorAll('#fx .dispatch').forEach(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()))")
+            page.wait_for_timeout(420)
+            assert page.locator('#fx .dispatch').count()==0
+            assert page.locator('#o0 .carton').is_visible()
+            for i in range(8):take_guide(page)
+            page.wait_for_selector('[data-do=next]')
+            snap(page,'fast-end')
+            click(page,'home')
+            click(page,'help')
+            click(page,'practice')
+            page.wait_for_timeout(330)
+            take_guide(page)
+            assert page.locator('#fx .dispatch').count()==2
+            assert page.locator('#fx .gain').inner_text()=='+6 秒'
+            page.wait_for_timeout(480)
+            page.screenshot(path=dest/'double.png')
+            page.wait_for_timeout(280)
+            page.screenshot(path=dest/'double2.png')
+            page.wait_for_selector('[data-do=tryRelay]')
+            assert page.locator('#fx .dispatch').count()==0
+            print('PASS image pairing, filling, 13 folding poses, belt alignment, rapid taps and double rescue')
+
         if scenario in ('audio','praise'):
             import base64
             page.add_init_script("""(()=>{

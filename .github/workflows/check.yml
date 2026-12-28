@@ -1,4 +1,5 @@
 name: Mobile playtest
+run-name: '${{ inputs.scenario }} · ${{ inputs.entry }}'
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +27,7 @@ jobs:
       - name: Prepare browser
         run: |
           python3 -m pip install -q playwright pillow
-          if [ "$PLAY_CASE" = webkit ]; then
+          if [[ "$PLAY_CASE" == *webkit ]]; then
             python3 -m playwright install --with-deps webkit > /tmp/install.log
           else
             python3 -m playwright install --only-shell chromium > /tmp/install.log
