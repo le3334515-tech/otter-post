@@ -968,7 +968,15 @@ with sync_playwright() as p:
             # Hold the full track in the page so no timing depends on CI's bandwidth.
             page.add_init_script("""(()=>{
                 const key='bay.post.game.v1',save=JSON.parse(localStorage.getItem(key))
+                const mode=sessionStorage.getItem('music-case')||'slow'
                 save.settings.sound=false
+                if(mode==='retry')Object.defineProperty(navigator,'connection',{value:{saveData:true}})
+                if(mode==='muted')save.settings.music=false
+                if(mode==='story'){save.journey.intro=false;save.active=null}
+                if(mode==='restart'){
+                    Object.defineProperty(window,'OfflineAudioContext',{value:undefined})
+                    Object.defineProperty(window,'webkitOfflineAudioContext',{value:undefined})
+                }
                 localStorage.setItem(key,JSON.stringify(save))
                 const a=window.probe={requests:[],starts:[],levels:[],live:0,states:[],events:[]}
                 const full=new Promise(complete=>a.release=()=>{a.released=performance.now();complete()})
@@ -976,15 +984,25 @@ with sync_playwright() as p:
                 window.fetch=async(u,...opts)=>{
                     if(!String(u).includes('shortcuts-165.mp3'))return original(u,...opts)
                     a.requests.push(performance.now())
+                    if(mode==='retry'&&a.requests.length===1)return new Response(null,{status:503})
                     await full
-                    return original(u,...opts)
+                    const res=await original(u,...opts),get=res.arrayBuffer.bind(res)
+                    res.arrayBuffer=async()=>{const data=await get();a.delivered=performance.now();return data}
+                    return res
                 }
                 document.addEventListener('click',e=>{
                     const action=e.target.closest('[data-do]')?.dataset.do
                     if(action)a.events.push([action,performance.now()])
-                    if(action==='classic'&&!a.tap){a.tap=performance.now();setTimeout(a.release,6000)}
+                    if(!a.tap&&(action==='classic'||(action==='read'&&a.events.length===3))){
+                        a.tap=performance.now()
+                        if(mode==='slow')setTimeout(a.release,6000)
+                    }
                 },true)
                 const connect=AudioNode.prototype.connect,start=AudioBufferSourceNode.prototype.start
+                const decode=AudioContext.prototype.decodeAudioData
+                AudioContext.prototype.decodeAudioData=function(data,yes,no){
+                    return decode.call(this,data,b=>{if(b.duration>45)a.decodedFull=performance.now();yes(b)},no)
+                }
                 AudioNode.prototype.connect=function(to,...args){
                     if(to===this.context.destination&&!a.ctx){
                         const ctx=a.ctx=this.context,an=ctx.createAnalyser()
@@ -1014,6 +1032,7 @@ with sync_playwright() as p:
                 }
                 a.report=()=>({version:new URL(document.querySelector('script[src*="app.js"]').src).searchParams.get('b'),
                      tap:a.tap,released:a.released,delayMs:a.first-a.tap,starts:a.starts,live:a.live,states:a.states,
+                     delivered:a.delivered,decodedFull:a.decodedFull,
                      requests:a.requests,events:a.events,first:a.first,peakRms:Math.max(...a.levels.map(v=>v[1]))})
             })()""")
             page.reload(wait_until='domcontentloaded')
@@ -1031,6 +1050,130 @@ with sync_playwright() as p:
             assert abs((full['when']-small['when'])-full['offset'])<.002
             assert 'end' in small and 'end' not in full
             print('PASS music plays before full track and hands off on beat',observed['delayMs'])
+            # Sampling at the final output also catches a stopped source or a
+            # silent mixer even when start() has already been called.
+            windows=page.evaluate("""()=>{const [small,full]=probe.starts,out=[]
+                for(let t=small.when+small.period;t<full.when-.13;t+=small.period)out.push(t)
+                out.push(full.when)
+                return out.map(when=>{
+                    const vals=probe.levels.filter(x=>Math.abs(x[2]-when)<.135).map(x=>x[1])
+                    return {when,count:vals.length,minRms:Math.min(...vals),maxRms:Math.max(...vals)}
+                })
+            }""")
+            print('transition windows',windows)
+            assert len(windows)>=2 and all(w['count']>=3 and w['minRms']>.00005 for w in windows)
+            observed['windows']=windows
+            observed['more']={}
+            def commit(case):
+                v=page.evaluate('probe.report()')
+                print('case',case,v)
+                observed['more'][case]=v
+                (dest/'music.json').write_text(json.dumps(observed,indent=2))
+                assert v['version']==observed['version']
+            def reset(case):
+                page.evaluate("k=>sessionStorage.setItem('music-case',k)",case)
+                page.reload(wait_until='domcontentloaded',timeout=40000)
+            def heard():
+                page.wait_for_function("probe.first && probe.live===1 && probe.ctx.state==='running' && probe.levels.at(-1)[1]>.002",timeout=6000)
+            def silent():
+                page.wait_for_timeout(450)
+                assert page.evaluate("probe.live===0 && probe.levels.length>4 && probe.levels.slice(-4).every(x=>x[1]<.0001)")
+            def toggle():
+                for k in ('pause','ingameSettings','toggle-music','back','resume'):click(page,k)
+            def release():
+                page.evaluate('probe.release()')
+                page.wait_for_function("probe.delivered",timeout=19000)
+            def full():
+                page.wait_for_function("probe.live===1 && probe.starts.at(-1)?.period>45",timeout=9000)
+                heard()
+            reset('retry')
+            assert page.evaluate('navigator.connection.saveData && probe.requests.length===0')
+            click(page,'classic')
+            heard()
+            page.wait_for_function('probe.requests.length===2')
+            assert page.evaluate('probe.starts.length===1 && probe.starts[0].period<3')
+            release()
+            full()
+            assert page.evaluate("probe.starts.length===2 && probe.requests.length===2")
+            page.evaluate("probe.ctx.suspend()")
+            page.wait_for_function("probe.states.some(x=>x[0]==='suspended') && probe.ctx.state==='running'",timeout=5500)
+            heard()
+            assert page.evaluate("probe.starts.length===2")
+            commit('retry')
+            print('PASS data saver, failed first fetch, automatic retry, suspended audio device')
+            reset('muted')
+            click(page,'classic')
+            silent()
+            assert page.evaluate('probe.requests.length===0 && probe.starts.length===0')
+            toggle()
+            heard()
+            toggle()
+            silent()
+            release()
+            silent()
+            assert page.evaluate("probe.starts.length===1 && !JSON.parse(localStorage.getItem('bay.post.game.v1')).settings.music")
+            commit('muted')
+            reset('persist')
+            click(page,'classic')
+            silent()
+            assert page.evaluate('!probe.requests.length && !probe.starts.length')
+            toggle()
+            heard()
+            release()
+            full()
+            assert page.evaluate("probe.requests.length===1 && JSON.parse(localStorage.getItem('bay.post.game.v1')).settings.music")
+            commit('persist')
+            print('PASS mute during delayed fetch, mute retained through reload, re-enable music')
+            reset('background')
+            click(page,'classic')
+            heard()
+            page.wait_for_timeout(560)
+            page.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))}""")
+            page.wait_for_function("probe.ctx.state==='suspended'")
+            release()
+            page.evaluate("""()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}""")
+            page.wait_for_function("probe.ctx.state==='running'")
+            page.wait_for_selector('[data-do=resume]')
+            silent()
+            assert page.evaluate('probe.starts.length===1')
+            click(page,'resume')
+            full()
+            assert page.evaluate('probe.starts.length===2 && probe.starts[1].offset>.35')
+            commit('background')
+            print('PASS download finished while hidden, no auto-play through the pause screen')
+            reset('restart')
+            click(page,'classic')
+            heard()
+            for i in range(2):
+                click(page,'pause')
+                click(page,'restart')
+                page.wait_for_function('n=>probe.starts.length===n && probe.live===1 && probe.levels.at(-1)[1]>.002',arg=i+2)
+            release()
+            full()
+            assert page.evaluate('probe.starts.length===4 && probe.requests.length===1 && probe.starts[3].offset>=16*240/165-.01')
+            commit('restart')
+            print('PASS fallback without offline decoder, two rapid restarts, single full loop')
+            reset('story')
+            for _ in range(2):click(page,'read')
+            assert page.evaluate('probe.starts.length===0')
+            click(page,'read')
+            heard()
+            assert page.evaluate('probe.first-probe.tap<1400')
+            release()
+            full()
+            commit('story')
+            print('PASS opening story stays quiet until third page starts a playable round')
+            reset('ready')
+            click(page,'settings')
+            release()
+            page.wait_for_function("probe.decodedFull",timeout=9500)
+            click(page,'back')
+            silent()
+            click(page,'classic')
+            full()
+            assert page.evaluate("probe.starts.length===1 && probe.first-probe.tap<1400")
+            commit('ready')
+            print('PASS full music ready before launch uses one source and skips the short loop')
         if scenario in ('audio','praise','tour','relay-film'):
             import base64
             page.add_init_script("""(()=>{
