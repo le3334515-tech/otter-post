@@ -1102,7 +1102,7 @@ with sync_playwright() as p:
                 const a=testBed,ctx=a.ctx,resume=ctx.resume.bind(ctx)
                 a.delivery=[];a.retries=[]
                 for(const type of ['pointerdown','pointerup','touchend','click'])
-                    document.addEventListener(type,e=>a.delivery.push(type),true)
+                    window.addEventListener(type,e=>a.delivery.push(type),true)
                 ctx.resume=()=>{
                     const step=a.delivery.at(-1)
                     a.retries.push([step||'timer',performance.now()])
@@ -1114,6 +1114,7 @@ with sync_playwright() as p:
             page.wait_for_function("testBed.ctx.state==='suspended' && testBed.retries.length")
             before=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).active.seq")
             page.locator('.cargo.guide').first.tap()
+            print('unlock path',page.evaluate("({state:testBed.ctx.state,inputs:testBed.delivery,attempts:testBed.retries,unlocked:testBed.unlocked})"))
             page.wait_for_function('testBed.audible() && testBed.unlocked',timeout=4500)
             page.wait_for_timeout(220)
             after=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).active.seq")
@@ -1129,7 +1130,7 @@ with sync_playwright() as p:
             }""")
             page.wait_for_function("testBed.contexts===2 && testBed.starts.length===2 && testBed.audible()",timeout=5500)
             closed=page.evaluate('({before:testBed.before,after:testBed.starts[1][3],requests:testBed.requests.length,loops:testBed.starts.length,contexts:testBed.contexts,states:testBed.states})')
-            assert closed['requests']==1 and abs(closed['before']%(2*240/165)-closed['after'])<.08,closed
+            assert closed['requests']==1 and abs((closed['before']-closed['after']+240/165)%(2*240/165)-240/165)<.08,closed
             print('PASS recovery after a closed device, preserved position and no extra fetch',closed)
             # Keep a pending suspend() until after pageshow, like a fast app switch.
             page.evaluate("""async()=>{
