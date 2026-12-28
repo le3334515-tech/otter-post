@@ -76,7 +76,9 @@ with sync_playwright() as p:
                 tab.reload(wait_until='domcontentloaded',timeout=40000)
                 tab.evaluate('document.fonts.ready')
             def art_ready(tab):
-                tab.wait_for_function("""()=>Array.from(document.querySelectorAll('#shades img, #app img')).every(i=>i.complete && i.naturalWidth>0)""",timeout=16000)
+                tab.wait_for_function("""()=>Array.from(document.querySelectorAll('#shades img, #app img')).every(i=>i.complete)""",timeout=16000)
+                broken=tab.evaluate("""()=>Array.from(document.querySelectorAll('#shades img, #app img')).filter(i=>!i.naturalWidth).map(i=>i.src)""")
+                assert not broken,broken
             def chapter(tab,idx,step):
                 tab.wait_for_selector(f'.story-{idx}[data-page="{step}"]')
                 art_ready(tab)
