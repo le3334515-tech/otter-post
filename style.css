@@ -705,7 +705,11 @@ body:after{opacity:.48}
 .dispatch .liner{background:url('./art/carton-open.webp') center/100% 100% no-repeat;clip-path:polygon(15% 22%,87.5% 20%,90.5% 59%,7.5% 61%)}
 .dispatch .closeLid{background-image:url('./art/carton-fold.webp');background-size:1300% 100%;background-repeat:no-repeat}
 .dispatch .parcelCount{position:absolute;bottom:7%;height:32%;min-width:25%;left:50%;translate:-50%;display:grid;place-items:center;white-space:nowrap;background:#02765e;color:#fffef6;line-height:1;font-size:min(1.7cqh,3.3cqw);border:.35cqw solid #fffcda;border-radius:3cqw;padding:0 4%;box-shadow:0 .42cqw #6a352392}
-.dispatch .aircheck{position:absolute;right:13.1%;bottom:5.6%;width:17.5%;height:45%;object-fit:contain;transform:rotate(-12deg);filter:drop-shadow(0 .34cqw .16cqw #6b291d77)}
+.postalBand{position:absolute;bottom:10%;right:20%;width:15%;height:9.4%;border-radius:9% 0 0 9%;background:repeating-linear-gradient(120deg,#fff1bf 0% 11%,var(--inkBand) 12% 21%);pointer-events:none}
+.carton .postalSeal,.dispatch .aircheck{position:absolute;right:13.65%;bottom:5.4%;width:14.4%;height:31.8%;object-fit:contain;transform:rotate(-9deg) scale(.84);z-index:1;pointer-events:none}
+.dispatch .aircheck{transform:rotate(-9deg);filter:drop-shadow(0 .3cqw .16cqw #6b291d66)}
+.posted .postalBand,.posted .postalSeal{visibility:hidden}
+.reduced .posted .postalBand,.reduced .posted .postalSeal{visibility:visible}
 .dispatch .shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 37%,#fff7b329 39%,#ffffffb8 49%,#fff5bf14 59%,transparent 61%);background-size:250% 100%;clip-path:polygon(23% 16%,83% 15%,93% 57%,89% 95%,12% 97%,7% 60%)}
 .dispatch .speedLines{position:absolute;inset:51% 92% 42% -22%;background:#fff9b6;border-radius:2cqw;box-shadow:-3.4cqw .98cqw #fff9cf,2.5cqw -.98cqw #fff9cf}
 #fx .drive{z-index:1}

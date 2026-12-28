@@ -446,6 +446,51 @@ with sync_playwright() as p:
             snap(page,'same-dock')
             print('PASS cross-tap compression, multiple bag orders, no hidden dock or lost pick')
 
+            # The station patch must stay on the front panel from the empty
+            # carton through the moving lid, including dense and low-motion docks.
+            stamps=[]
+            for zone,n in enumerate([1,20,50,100,200]):
+                for minimal in (False,True):
+                    state=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+                    state.update(level=n,cleared=n-1,active=None,journey={'intro':True},energy=5)
+                    state['settings']['motion']=not minimal
+                    page.set_viewport_size({'width':320 if minimal else 390,'height':480 if minimal else 844})
+                    page.evaluate("s=>localStorage.setItem('bay.post.game.v1',JSON.stringify(s))",state)
+                    page.reload(wait_until='domcontentloaded',timeout=40000)
+                    click(page,'classic')
+                    active=page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).active")
+                    types=[[0,1,2],[8,9,10],[12,13,14],[15,16,17],[19,20,21]][zone]
+                    active.update(orders=[dict(id=i,type=t,have=2 if i==0 else 1,need=3) for i,t in enumerate(types[:3 if minimal else 2])],
+                        queue=[],rows=[[[types[0],types[1],types[1]]],[[types[2],types[2],types[1]]],[]],locks=[0,0,0],tray=[None]*5,
+                        done=0,seq=1,actions=1,total=3 if minimal else 2)
+                    state['active']=active
+                    page.evaluate("s=>localStorage.setItem('bay.post.game.v1',JSON.stringify(s))",state)
+                    page.reload(wait_until='domcontentloaded',timeout=40000)
+                    click(page,'classic')
+                    page.wait_for_function("Array.from(document.images).every(i=>i.complete&&i.naturalWidth)")
+                    page.wait_for_timeout(180)
+                    seal=page.locator('#o0 .postalSeal')
+                    assert seal.is_visible() and seal.get_attribute('src').endswith(f'postmark-{zone}.svg')
+                    rect=page.evaluate("""()=>{
+                      const box=s=>document.querySelector('#o0 '+s).getBoundingClientRect()
+                      const mark=box('.postalSeal'),cargo=box('.inside'),carton=box('.carton')
+                      return [mark.top-cargo.bottom,carton.right-mark.right,mark.height,mark.width,mark.bottom-carton.bottom]
+                    }""")
+                    assert min(rect[:4])>0 and rect[4]<1,rect
+                    dockshot(page,f'patch-{zone}'+('-three' if minimal else ''))
+                    click(page,'take-0-0')
+                    if minimal:
+                        assert not page.locator('.dispatch').count() and page.locator('#o0.posted .postalSeal').is_visible()
+                        dockshot(page,f'patch-{zone}-reduced')
+                    else:
+                        page.wait_for_selector('.dispatch')
+                        jump(page,422)
+                        badge=page.locator('.dispatch .aircheck')
+                        assert badge.get_attribute('src')==f'./art/postmark-{zone}.svg' and badge.is_visible()
+                        dockshot(page,f'patch-{zone}-seal')
+                    stamps.append([zone,minimal,rect])
+            (dest/'postmarks.json').write_text(json.dumps(stamps))
+            print('PASS five station postmarks, loading to sealed, three docks and reduced motion')
         if scenario in ('levels','levels-webkit'):
             sizes=[]
             def profile():
@@ -472,7 +517,7 @@ with sync_playwright() as p:
                     const r=box(e)
                     const id=e.dataset.do
                     if(!r.width||!r.height)continue
-                    # The heart and plus badge intentionally straddle the wallet border.
+                    // The heart and plus badge intentionally straddle the wallet border.
                     if(!e.matches('.counter')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
                     if((!rail||r.top>=rail.top&&r.bottom<=rail.bottom)&&!e.disabled){
                       const t=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
