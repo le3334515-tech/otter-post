@@ -963,7 +963,7 @@ with sync_playwright() as p:
             assert word.evaluate('e=>e.getBoundingClientRect().right<innerWidth')
             page.screenshot(path=dest/'offline-top.png')
             print('PASS all cheer artwork unavailable: instant labels, scoring and rescue')
-        if scenario in ('wake','wake-webkit'):
+        if scenario in ('wake','wake-webkit','wake-cost-webkit','wake-cost'):
             # Keep voices, UI sounds and effects enabled. Measure the BGM
             # branch immediately before the final summing node, excluding SFX.
             page.add_init_script("""(()=>{
@@ -1050,9 +1050,27 @@ with sync_playwright() as p:
                 }
             })()""")
             records=[]
-            for name in ['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']:
+            styles={
+                'control':'',
+                'cargo':'.board .rack .cargo img {filter:none!important}',
+                'tray':'.board :is(.packed .item,.carton,.cardboard,.ticket img) {filter:none!important}',
+                'actor':'.board :is(.actor,.actor .otter,.shout,.dialogue,.host) {filter:none!important}',
+                'rack':'.board :is(.storage,.storage *) {filter:none!important}',
+                'filter':'.board, .board *, .board *:after, .board *:before {filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+                'animation':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important}',
+                'panorama':'.board .panorama{display:none!important}',
+                'shadows':'.board, .board *, .board *:after, .board *:before {box-shadow:none!important;text-shadow:none!important}',
+                'bare':'.board, .board *, .board *:after, .board *:before {animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+            }
+            names=['direct','repeat1','repeat2','repeat3','repeat4','keyboard','story','quiet']
+            if scenario.startswith('wake-cost'):
+                names=['direct']+list(styles)+list(styles)[::-1]+list(styles)
+            for name in names:
                 page.evaluate("mode=>sessionStorage.setItem('wake-mode',mode)",name)
                 page.reload(wait_until='domcontentloaded',timeout=40000)
+                if scenario.startswith('wake-cost'):
+                    page.add_style_tag(content=styles.get(name,''))
+                    page.evaluate("document.fonts.ready")
                 if name=='story':
                     for i in range(2):click(page,'read')
                     assert page.evaluate('testBed.starts.length===0')
