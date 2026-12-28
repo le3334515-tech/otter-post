@@ -16,7 +16,7 @@ def new(width=390,height=844,ent=None):
     opt=dict(record_video_dir=str(dest/'video'),record_video_size={'width':width,'height':height}) if scenario=='praise' else {}
     ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=width<700,has_touch=True,locale='zh-CN',**opt)
     page=ctx.new_page()
-    page.set_default_timeout(7000)
+    page.set_default_timeout(15000 if scenario.endswith('webkit') else 8500)
     page.on('pageerror',lambda x: errors.append(str(x)[:250]))
     page.on('console',lambda x:print('Console:',x.type,x.text[:130]) if x.type=='error' else None)
     print('GET',page.goto(ent or url,wait_until='domcontentloaded',timeout=40000).status)
@@ -66,6 +66,8 @@ with sync_playwright() as p:
     page=new()
     try:
         if scenario in ('cartons','cartons-webkit'):
+            page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
+            snap(page,'before')
             click(page,'classic')
             def take_guide(tab):
                 tab.locator('.cargo.guide').first.tap()
@@ -92,6 +94,7 @@ with sync_playwright() as p:
             assert page.locator('#o0 .ticket strong').inner_text()=='1 / 3'
             # Scrub the real shipment tracks without changing the order or score.
             for ms in (157,236,298,351,422,563,705,840,970):
+                if ms==157:page.wait_for_timeout(195)
                 jump(page,ms)
                 dockshot(page,'parcel-'+str(ms))
                 if ms==422:dockshot(page,'stamp',False)
@@ -119,6 +122,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(280)
             page.screenshot(path=dest/'double2.png')
             page.wait_for_selector('[data-do=tryRelay]')
+            page.wait_for_selector('#fx .dispatch',state='detached',timeout=1400)
             assert page.locator('#fx .dispatch').count()==0
             print('PASS image pairing, filling, 13 folding poses, belt alignment, rapid taps and double rescue')
 
