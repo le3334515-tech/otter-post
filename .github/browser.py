@@ -806,6 +806,120 @@ with sync_playwright() as p:
                 click(tab,'classic')
                 snap(tab,'board'+str(w))
                 tab.close()
+        if scenario.startswith('handoff'):
+            import math
+            # Two browser contexts, each with its own profile. Only the random
+            # board seed is fixed. Measure input and observer times on a common
+            # clock, independent of the runner's commands and screenshots.
+            paths=[
+                '02 10 01 00 12 22 21 20 11 00 02 01 22 00 10 20 01 02 21 21 22 20 11 12',
+                '21 20 00 22 01 02 11 12 02 10 00 01 21 22 01 12 20 22 11 00 21 20 02 00 02 10 10 11 22 12 11 10 12 20 21 01',
+                '02 21 00 22 10 12 11 20 01 22 12 20 01 00 11 10 12 02 02 21 11 01 00 10 10 12 20 11 02 01 00 21 02 22 01 21 22 12 00 00 02 20 21 22 20 10 11 01'
+            ]
+            host=page
+            friend=new(360,740)
+            pair=[host,friend]
+            for t in pair:
+                fix_game_seed(t)
+                t.evaluate("""mode=>{
+                 window.pipes=[]
+                 if(mode.includes('broker'))window.RTCPeerConnection=undefined
+                 else if(window.RTCPeerConnection){
+                  const RTC=RTCPeerConnection
+                  window.RTCPeerConnection=class extends RTC {
+                   constructor(...opts){super(...opts);pipes.push(this)}
+                  }
+                 }
+                 const epoch=()=>performance.timeOrigin+performance.now()
+                 window.watchTurns=()=>{
+                  const bar=document.querySelector('.matchbar')
+                  const sheet=document.querySelector('.storage')
+                  const record=window.traceTurns={inputs:[],changes:[],replacements:0}
+                  const see=()=>{
+                   const step=Number(bar.querySelector('strong').innerText.match(/[0-9]+/)[0])
+                   const n=(step-1)*5+bar.querySelectorAll('.pips .off').length
+                   if(!n||n<=record.changes.length)return
+                   const live=!!sheet.querySelector('.cargo:enabled')&&!sheet.closest('[inert]')
+                   const when=epoch()
+                   while(n>record.changes.length)record.changes.push({when,live,batched:n>record.changes.length+1})
+                  }
+                  const a=new MutationObserver(see)
+                  a.observe(bar,{subtree:true,childList:true,characterData:true,attributes:true})
+                  const b=new MutationObserver(ch=>{record.replacements+=ch.reduce((s,m)=>s+Array.from(m.removedNodes).filter(el=>el.matches?.('.rack')).length,0)})
+                  b.observe(sheet,{childList:true})
+                  const down=e=>{
+                   const target=e.target.closest('.cargo')
+                   if(target&&!target.disabled&&!target.closest('[inert]'))record.inputs.push({at:epoch(),id:target.id,seq:record.changes.length+1,direct:pipes.some(x=>x.connectionState==='connected'||x.iceConnectionState==='connected'||x.iceConnectionState==='completed')})
+                  }
+                  document.addEventListener('pointerdown',down,true)
+                  window.stopTurns=()=>{a.disconnect();b.disconnect();document.removeEventListener('pointerdown',down,true);return record}
+                 }
+                }""",scenario)
+            click(host,'relay')
+            click(host,'create')
+            host.wait_for_function("document.querySelector('#network')?.textContent.includes('邀请')",timeout=23000)
+            code=host.locator('#roomCode').inner_text()
+            click(friend,'relay')
+            click(friend,'join')
+            friend.locator('input.code').fill(code)
+            click(friend,'enter')
+            for t in pair:t.wait_for_selector('[data-do=ready]',timeout=24000)
+            play=[]
+            def pct(vals):
+                return [round(sorted(vals)[max(0,math.ceil(p*len(vals))-1)],2) for p in (.5,.95,1)] if vals else []
+            def stats(samples):
+                return {x:pct([m[x] for m in samples if x in m]) for x in ['local','peer','handoff']}
+            swaps=0
+            for stage,route in enumerate(paths):
+                for t in pair:click(t,'rematch' if stage else 'ready')
+                for t in pair:
+                    t.wait_for_selector('.handoff',timeout=20000)
+                    t.wait_for_function("!document.getElementById('clockin') && !document.querySelector('#app').inert",timeout=16000)
+                    t.evaluate('watchTurns()')
+                if not stage:snap(host,'start-relay')
+                assert not pair[1-stage%2].locator('.cargo:enabled').count()
+                for n,cell in enumerate(route.split()):
+                    i=(stage+n//5)%2
+                    t=pair[i]
+                    tile=t.locator('#g'+cell+':enabled')
+                    tile.tap(timeout=7500)
+                    if n==4 and not stage:
+                        pair[1-i].wait_for_selector('.cargo:enabled')
+                        assert not t.locator('.cargo:enabled').count()
+                        snap(friend,'received-relay')
+                        snap(host,'sent-relay')
+                    if scenario.startswith('handoff-cut') and n==12 and not stage:
+                        print('Closing path mid-turn',host.evaluate("pipes.map(x=>x.connectionState)"))
+                        host.evaluate('pipes.forEach(x=>x.close())')
+                    if n%5!=4:t.wait_for_timeout(110)
+                for t in pair:t.wait_for_selector('[data-do="poster"]',timeout=20000)
+                entries=[t.evaluate('stopTurns()') for t in pair]
+                assert sum(len(x['inputs']) for x in entries)==len(route.split()),entries
+                assert all(len(x['changes'])==len(route.split()) for x in entries),entries
+                for i,data in enumerate(entries):
+                    for touch in data['inputs']:
+                        n=touch['seq']
+                        a=data['changes'][n-1]
+                        z=entries[1-i]['changes'][n-1]
+                        assert touch['id']=='g'+route.split()[n-1]
+                        sample=dict(level=stage+1,seq=n,local=round(a['when']-touch['at'],3),peer=round(z['when']-touch['at'],3),direct=touch['direct'],batched=z['batched'])
+                        if n%5==0 and n<len(route.split()):
+                            assert z['live'] and not a['live'],(sample,z,a)
+                            sample['handoff']=sample['peer']
+                        play.append(sample)
+                    swaps+=data['replacements']
+                both=[t.locator('.sheet h2').inner_text() for t in pair]
+                assert both[0]==both[1] and '爆仓' not in both[0],both
+                for t in pair:
+                    assert t.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).pairs && Object.values(JSON.parse(localStorage.getItem('bay.post.game.v1')).pairs)[0].best")==stage+1
+                print('PASS relay stage',stage+1,both[0],stats([s for s in play if s['level']==stage+1]),'direct',sum(x['direct'] for x in play))
+            report={'measure':'pointerdown to DOM change in ms, median/p95/max','all':stats(play),'direct':stats([s for s in play if s['direct']]),'broker':stats([s for s in play if not s['direct']]),'samples':len(play),'passes':sum('handoff' in x for x in play),'removedRacks':swaps,'batched':sum(x['batched'] for x in play),'directPicks':sum(x['direct'] for x in play)}
+            print('PASS relay timing',report)
+            (dest/'timing.json').write_text(json.dumps({**report,'events':play},indent=2))
+            assert report['samples']==108 and report['passes']==20
+            assert min(x['peer'] for x in play)>=-2
+            snap(friend,'both-finished')
+            friend.close()
         if scenario in ('live','duel','relay'):
             def paired(mode,codejoin=False):
                 global page
