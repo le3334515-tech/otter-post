@@ -297,12 +297,28 @@ with sync_playwright() as p:
                 assert len(now['journey']['placed'])==9
                 click(old,'classic')
                 old.wait_for_selector('.board.zone2')
+                # Capture a paused checkpoint for byte-for-byte legacy restore.
+                # On an unpaused pagehide, only the elapsed time should advance.
+                click(old,'pause')
                 active=saved(old)
+                assert active['active']['elapsed']>0
                 active.pop('journey')
                 old.evaluate("p=>localStorage.setItem('bay.post.game.v1',JSON.stringify(p))",active)
                 old.reload()
                 click(old,'classic')
                 assert saved(old)['active']==active['active']
+                old.wait_for_timeout(490)
+                old.reload()
+                old.wait_for_selector('[data-do=classic]')
+                elapsed=saved(old)['active']['elapsed']
+                assert elapsed>active['active']['elapsed']+200
+                expected={**active['active'],'elapsed':elapsed}
+                assert saved(old)['active']==expected
+                for key in ('stars','coins','inventory','stationRewards','id'):
+                    assert saved(old)[key]==active[key]
+                click(old,'classic')
+                assert saved(old)['active']==expected
+                print('PASS exact paused restore and pagehide time-only update including coins, inventory and stars')
                 old.close()
                 for where,selector in [('#rescue','.page-training'),('#room=ABC456','.page-waiting'),('#friend=0123456789abcdef-9','.page-friends'),('#loft','.page-loft')]:
                     tab=new(390,844,url+where)
