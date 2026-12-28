@@ -824,9 +824,20 @@ with sync_playwright() as p:
                 t.evaluate("""mode=>{
                  window.pipes=[]
                  window.directPackets=0
+                 window.dropCount=0
+                 window.muteUntil=0
+                 const mute=()=>performance.now()<window.muteUntil
+                 if(mode.includes('loss')){
+                  const wsSend=WebSocket.prototype.send
+                  WebSocket.prototype.send=function(...args){
+                   if(mute()){dropCount++;return}
+                   return wsSend.apply(this,args)
+                  }
+                 }
                  if(window.RTCDataChannel){
                   const send=RTCDataChannel.prototype.send
                   RTCDataChannel.prototype.send=function(...args){
+                   if(mute()){dropCount++;return}
                    const value=send.apply(this,args)
                    if(typeof args[0]==='string'&&JSON.parse(args[0]).t==='data')window.directPackets++
                    return value
@@ -844,6 +855,9 @@ with sync_playwright() as p:
                   const bar=document.querySelector('.matchbar')
                   const sheet=document.querySelector('.storage')
                   const record=window.traceTurns={inputs:[],changes:[],replacements:0}
+                  const localSignal=document.querySelector('#route')
+                  const route=document.querySelector('.location')
+                  if(localSignal)record.overlap=localSignal.getBoundingClientRect().right>route.getBoundingClientRect().left+1
                   const see=()=>{
                    const step=Number(bar.querySelector('strong').innerText.match(/[0-9]+/)[0])
                    const n=(step-1)*5+bar.querySelectorAll('.pips .off').length
@@ -858,7 +872,10 @@ with sync_playwright() as p:
                   b.observe(sheet,{childList:true})
                   const down=e=>{
                    const target=e.target.closest('.cargo')
-                   if(target&&!target.disabled&&!target.closest('[inert]'))record.inputs.push({at:epoch(),id:target.id,seq:record.changes.length+1,direct:pipes.some(x=>x.connectionState==='connected'||x.iceConnectionState==='connected'||x.iceConnectionState==='completed')})
+                   if(target&&!target.disabled&&!target.closest('[inert]')){
+                    if(mode.includes('loss')&&record.changes.length%5===4)window.muteUntil=performance.now()+50
+                    record.inputs.push({at:epoch(),id:target.id,seq:record.changes.length+1,direct:localSignal?.dataset.link==='direct'})
+                   }
                   }
                   document.addEventListener('pointerdown',down,true)
                   window.stopTurns=()=>{a.disconnect();b.disconnect();document.removeEventListener('pointerdown',down,true);return record}
@@ -893,6 +910,12 @@ with sync_playwright() as p:
                     t=pair[i]
                     tile=t.locator('#g'+cell+':enabled')
                     tile.tap(timeout=7500)
+                    if n==3 and not stage:
+                        waiting=pair[1-i]
+                        waiting.wait_for_selector('.matchbar.incoming')
+                        assert not waiting.locator('.cargo:enabled').count()
+                        assert '准备接棒' in waiting.locator('.handoff strong').inner_text()
+                        snap(waiting,'waiting-relay')
                     if n==4 and not stage:
                         pair[1-i].wait_for_selector('.cargo:enabled')
                         assert not t.locator('.cargo:enabled').count()
@@ -907,6 +930,7 @@ with sync_playwright() as p:
                 assert sum(len(x['inputs']) for x in entries)==len(route.split()),entries
                 assert all(len(x['changes'])==len(route.split()) for x in entries),entries
                 for i,data in enumerate(entries):
+                    assert not data.get('overlap',False)
                     for touch in data['inputs']:
                         n=touch['seq']
                         a=data['changes'][n-1]
@@ -925,15 +949,31 @@ with sync_playwright() as p:
                 print('PASS relay stage',stage+1,both[0],stats([s for s in play if s['level']==stage+1]),'direct',sum(x['direct'] for x in play))
             report={'measure':'pointerdown to DOM change in ms, median/p95/max','all':stats(play),'direct':stats([s for s in play if s['direct']]),'broker':stats([s for s in play if not s['direct']]),'samples':len(play),'passes':sum('handoff' in x for x in play),'removedRacks':swaps,'batched':sum(x['batched'] for x in play),'directPicks':sum(x['direct'] for x in play)}
             report['directMessages']=sum(t.evaluate('directPackets') for t in pair)
+            report['drops']=sum(t.evaluate('dropCount') for t in pair)
             print('PASS relay timing',report)
             print('Path counters',report['directPicks'],report['directMessages'])
             (dest/'timing.json').write_text(json.dumps({**report,'events':play},indent=2))
             assert report['samples']==108 and report['passes']==20
             assert min(x['peer'] for x in play)>=-2
+            if 'loss' in scenario:assert report['drops']>=20
             if 'broker' in scenario:assert report['directPicks']==report['directMessages']==0
             if 'cut' in scenario:assert 0<report['directPicks']<75 and report['directMessages']>0
+            if scenario=='handoff':assert report['directPicks']>=72 and report['directMessages']>0
+            assert report['removedRacks']<=180
             snap(friend,'both-finished')
             friend.close()
+        if scenario=='social-entry':
+            for mode in ('relay','duel'):
+                t=new(375,667,url+'#'+mode)
+                t.wait_for_selector('[data-do=create]')
+                assert not t.locator('.cinema').count()
+                assert ('双人接力' if mode=='relay' else '好友对决') in t.locator('.sheet h2').inner_text()
+                assert t.locator('[data-do=join]').is_visible()
+                assert t.locator('[data-do=match]').is_visible()
+                assert not t.evaluate('location.hash')
+                snap(t,'enter-'+mode)
+                t.close()
+            print('PASS direct launch of both online modes before intro')
         if scenario in ('live','duel','relay'):
             def paired(mode,codejoin=False):
                 global page
