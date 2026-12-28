@@ -517,8 +517,14 @@ with sync_playwright() as p:
                     const r=box(e)
                     const id=e.dataset.do
                     if(!r.width||!r.height)continue
-                    // The heart and plus badge intentionally straddle the wallet border.
-                    if(!e.matches('.counter')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
+                    // Independently verify visible bounds of the close button,
+                    // wallet counter and map button. Their hit areas and island
+                    // backgrounds extend past their visual boxes by design.
+                    if(e.matches('.counter,.close,.port')){
+                      if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)issue.push(['edge',id])
+                      const title=e.querySelector('.signpost')
+                      if(title&&title.scrollWidth>title.clientWidth+2)issue.push(['map text',id])
+                    }else if(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2)issue.push(['overflow',id,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight])
                     if((!rail||r.top>=rail.top&&r.bottom<=rail.bottom)&&!e.disabled){
                       const t=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
                       if(!e.contains(t))issue.push(['blocked',id,t?.className])
@@ -622,6 +628,7 @@ with sync_playwright() as p:
                     page.wait_for_timeout(100)
             page.wait_for_selector('.retryStar')
             geometry('missed')
+            expect(page.locator('.page-results')).to_contain_text('回首页点「选关」')
             expect(page.locator('.retryStar')).to_contain_text('重试补星')
             expect(page.locator('.classicActions .levelShortcut')).to_contain_text('选关补星')
             click(page,'archives')

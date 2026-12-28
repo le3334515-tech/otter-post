@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=fb463b4336') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=eb7f9f0907') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=7d2ca34da7') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=fbd9f8823f') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -1048,7 +1048,7 @@ body:after{opacity:.48}
 /* Classic play and level selection remain separate touch targets. */
 .classicRow,.classicActions{display:grid;grid-template-columns:minmax(0,1fr) 25.5cqw;gap:2.65cqw;width:100%;align-items:stretch}
 .choices .classicRow .launch{min-width:0;min-height:10.5cqh;padding:0 7cqw 0 15cqw}
-.choices .classicRow .launch img{left:3.3%;width:14.4cqw;height:min(15.6cqw,8.6cqh)}
+.choices .classicRow .launch img{left:3.3%;width:min(14.4cqw,8.4cqh);height:min(15.6cqw,8.05cqh)}
 .choices .classicRow .launch small{font-size:min(3.28cqw,1.86cqh)}
 .choices .classicRow .launch strong{font-size:min(7.64cqw,4.29cqh);letter-spacing:.045em}
 .classicRow .play{border-block-width:2.8cqw;border-left-width:4.3cqw;right:5%}
@@ -1069,7 +1069,7 @@ body:after{opacity:.48}
 .classicActions .btn{min-width:0;width:100%;padding:1.4cqw;gap:1cqw;letter-spacing:0;font-size:4.21cqw}
 .classicActions .btn img{width:6.7cqw;height:6.7cqw}
 .levelShortcut.compact{border-width:.72cqw;border-radius:4.4cqw}
-.levelShortcut.compact strong{font-size:4cqw;-webkit-text-stroke:.63cqw}
+.levelShortcut.compact strong{font-size:4.1cqw;letter-spacing:.035em;-webkit-text-stroke:.67cqw #342475}
 .levelShortcut.compact img{width:7.7cqw;height:7.7cqw}
 .page-results .retryStar>b{padding-inline:1.6cqw}
 .page-map .mapSelect{padding:.85cqw 1.4cqw;gap:.75cqw;white-space:nowrap;border:.5cqw solid #cf8131;box-shadow:inset 0 .6cqw #fffef1,0 .65cqw #b56a31;line-height:1.2}
@@ -1083,12 +1083,12 @@ body:after{opacity:.48}
  border:.58cqw solid #115387;border-radius:4cqw;padding:.72cqw 2.55cqw .72cqw 1.7cqw;
  background:linear-gradient(110deg,#16acc61c,#0756a4ce 34%,#0f78cbb5 74%,#42c8da77),url('./art/chart.svg') center 78%/115% auto;
  box-shadow:inset 0 .75cqw #b2ffff8a,inset 0 -.65cqw #003c8342,0 .7cqw #193866}
-.archiveHead .miniIsland{width:22cqw;height:17.4cqw;filter:drop-shadow(0 .65cqw #063a7563)}
-.archiveHead span{display:grid;gap:.95cqw;white-space:nowrap;line-height:1.25}
-.archiveHead strong{font-size:4.42cqw;paint-order:stroke fill;-webkit-text-stroke:.81cqw #0d356b;text-shadow:0 .5cqw #16325f}
-.archiveHead small{color:#fff9cf;font-size:3.32cqw;text-shadow:0 .34cqw #073369}
+.archiveHead .miniIsland{flex:0 1 21cqw;min-width:0;width:21cqw;height:17.4cqw;filter:drop-shadow(0 .65cqw #063a7563)}
+.archiveHead span{display:grid;flex:none;gap:.95cqw;white-space:nowrap;line-height:1.25}
+.archiveHead strong{font-size:4.14cqw;paint-order:stroke fill;-webkit-text-stroke:.81cqw #0d356b;text-shadow:0 .5cqw #16325f}
+.archiveHead small{color:#fff9cf;font-size:3.27cqw;text-shadow:0 .34cqw #073369}
 .archiveHead.many strong{font-size:3.64cqw}
-.archiveHead.many small{font-size:2.98cqw}
+.archiveHead.many small{font-size:2.88cqw}
 .archiveHead>b{flex:none;margin-left:auto;background:linear-gradient(#ffef7b,#ffc339);color:#723415;text-shadow:none;border-color:#a55120;box-shadow:inset 0 .66cqw #ffffcd,0 .73cqw #813414;padding:1.92cqw 2.45cqw}
 .starTabs,.starPorts,.starPager{display:flex;align-items:stretch;gap:1.4cqw}
 .starTabs{border-radius:3.75cqw;background:#c8e5fa;padding:.78cqw;gap:.55cqw;border:.42cqw solid #8bb8da;box-shadow:inset 0 .52cqw #1265953d}
@@ -1126,6 +1126,8 @@ body:after{opacity:.48}
 .starPager button{color:#0b4879;border:.46cqw solid #3184ba;border-radius:3cqw;padding:1.2cqw 2.97cqw;background:linear-gradient(#faffff,#bceaff);box-shadow:0 .52cqw #2873a3;min-height:9.32cqw}
 .starPager button:disabled{opacity:.49;filter:saturate(.4)}
 .page-archives .level-grid{grid-template-columns:repeat(4,1fr);max-height:none;gap:1.75cqw;padding:.56cqw .42cqw}
+.page-archives .level-grid:has(>button:only-child),.page-archives .level-grid:has(>button:nth-child(2):last-child),.page-archives .level-grid:has(>button:nth-child(3):last-child){display:flex;justify-content:center}
+.page-archives .level-grid>button{flex:0 0 23.4%}
 .level-grid button{gap:.8cqw;font-size:4cqw;min-height:12.45cqw;min-width:0}
 .level-grid .many b{font-size:3.29cqw}
 .level-grid small{font-size:2.98cqw;line-height:1.4;letter-spacing:0}
@@ -1142,7 +1144,8 @@ body:after{opacity:.48}
  .archiveHead .miniIsland{height:14.3cqw}
  .archiveBody,.starList{gap:1.77cqw}
  .gapLevel{min-height:15.2cqw}
- .page-archives .level-grid{gap:1.1cqw}
+ .page-archives .level-grid{gap:1.05cqw}
+ .page-archives .level-grid button{min-height:11.8cqw}
  .starPager button,.starPorts button{min-height:8.54cqw}
  .classicActions .btn{min-height:10.5cqw}
  .levelShortcut:not(.hasNote,.compact) img{width:5.45cqh;height:5.45cqh}
