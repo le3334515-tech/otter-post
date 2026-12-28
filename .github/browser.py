@@ -1197,10 +1197,14 @@ with sync_playwright() as p:
             host=page
             friend=new(360,740)
             pair=[host,friend]
+            blocked_assets=set()
+            def reject_art(request):
+                blocked_assets.add(request.request.url.split('/')[-1].split('?')[0])
+                request.abort()
             for t in pair:
                 if 'artloss' in scenario:
-                    t.route('**/art/cargo-*.webp',lambda r:r.abort())
-                    t.route('**/art/slot-guides.webp',lambda r:r.abort())
+                    t.route('**/art/cargo-*.webp',reject_art)
+                    t.route('**/art/slot-guides.webp',reject_art)
                 fix_game_seed(t)
                 t.evaluate("""mode=>{
                  window.pipes=[]
@@ -1325,7 +1329,11 @@ with sync_playwright() as p:
                         broken=t.evaluate("Array.from(document.querySelectorAll('.board img')).filter(i=>!i.naturalWidth).map(i=>i.src)")
                         assert not broken,broken
                     if 'artloss' in scenario:
-                        assert not host.locator('.cargo .baked').count()
+                        assert len(blocked_assets)==7,blocked_assets
+                        for t in pair:
+                            assert not t.locator('.cargo .baked,.board.withGuides').count()
+                            assert t.locator('.cargo img[src*=".svg"]').count()==9
+                        print('PASS all seven optional rasters unavailable; both peers display nine original vector icons')
                     elif scenario=='handoff':
                         assert host.locator('.cargo .baked').count()==9
                         assert host.locator('.withGuides').count()==1
@@ -1387,6 +1395,7 @@ with sync_playwright() as p:
             report={'measure':'pointerdown to DOM change in ms, median/p95/max','all':stats(play),'direct':stats([s for s in play if s['direct']]),'broker':stats([s for s in play if not s['direct']]),'samples':len(play),'passes':sum('handoff' in x for x in play),'removedRacks':swaps,'batched':sum(x['batched'] for x in play),'directPicks':sum(x['direct'] for x in play)}
             report['directMessages']=sum(t.evaluate('directPackets') for t in pair)
             report['drops']=sum(t.evaluate('dropCount') for t in pair)
+            report['blockedArt']=sorted(blocked_assets)
             report['directArrival']=pct([e['toDirectEvent'] for e in play if 'toDirectEvent' in e])
             report['frameIntervals']=pct(rAF)
             report['freezeCount']=len(paused)
@@ -1397,7 +1406,8 @@ with sync_playwright() as p:
             (dest/'timing.json').write_text(json.dumps({**report,'events':play},indent=2))
             assert report['samples']==108 and report['passes']==20
             assert min(x['peer'] for x in play)>=-2
-            if 'loss' in scenario:assert report['drops']>=20
+            if 'handoff-loss' in scenario:assert report['drops']>=20
+            if 'artloss' in scenario:assert report['drops']==0 and len(blocked_assets)==7
             if 'slow' in scenario:assert report['drops']>=20 and len(paused)==20 and min(paused)>265,paused
             if scenario=='handoff':assert len(paused)==20,paused
             if 'broker' in scenario:assert report['directPicks']==report['directMessages']==0
