@@ -21,6 +21,9 @@ def new(width=390,height=844,ent=None):
     page.on('console',lambda x:print('Console:',x.type,x.text[:130]) if x.type=='error' else None)
     print('GET',page.goto(ent or url,wait_until='domcontentloaded',timeout=40000).status)
     page.evaluate('document.fonts.ready')
+    if not ent and scenario not in ('story','story-webkit','panels','tour','tour-webkit') and page.locator('.cinema').count():
+        page.locator('[data-do=leaveStory]').tap()
+        page.wait_for_selector('.cinema',state='detached')
     return page
 def click(page,key):
     page.locator('[data-do="'+key+'"]:not([inert] *)').first.tap()
@@ -65,6 +68,235 @@ with sync_playwright() as p:
     browser=p.webkit.launch() if scenario=='webkit' or scenario.endswith('-webkit') else p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
+        if scenario in ('story','story-webkit','panels','tour','tour-webkit'):
+            def saved(tab):
+                return tab.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            def edit(tab,**kwargs):
+                tab.evaluate("""fields=>{const k='bay.post.game.v1',v=JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify({...v,...fields}))}""",kwargs)
+                tab.reload(wait_until='domcontentloaded',timeout=40000)
+                tab.evaluate('document.fonts.ready')
+            def art_ready(tab):
+                tab.wait_for_function("""()=>Array.from(document.querySelectorAll('#shades img, #app img')).every(i=>i.complete && i.naturalWidth>0)""",timeout=16000)
+            def chapter(tab,idx,step):
+                tab.wait_for_selector(f'.story-{idx}[data-page="{step}"]')
+                art_ready(tab)
+                assert tab.locator('#app').evaluate('e=>e.inert')
+                assert tab.locator('.turnPage .forward').is_visible()
+                assert tab.locator('.cinema p').inner_text()
+                assert tab.evaluate("""()=>{
+                  let r=e=>document.querySelector(e).getBoundingClientRect()
+                  return r('.term').bottom < r('.lines p').top+1 &&
+                     r('.lines p').bottom<r('.turnPage').top+2 &&
+                     r('.turnPage').bottom<=r('#screen').bottom-2
+                }"""),('caption',idx,step)
+            def back_to_home(tab):
+                click(tab,'pause')
+                click(tab,'exit')
+                tab.wait_for_selector('.home')
+            def seed_arrival(tab,level):
+                # Cross real station boundaries on the final, playable move.
+                # The layout and progression cases test full unmodified levels separately.
+                edit(tab,level=level-1,cleared=level-2,active=None,energy=5)
+                click(tab,'classic')
+                active=saved(tab)['active']
+                assert active['level']==level-1
+                active.update(done=active['total']-1,shipped=active['total']-1,seq=43,actions=43,rows=[[[0,None,None]],[],[]],
+                    locks=[0,0,0],orders=[dict(id=active['total']-1,type=0,have=2,need=3),None],queue=[],bag=[],tray=[None]*5)
+                edit(tab,active=active)
+                click(tab,'classic')
+                before=saved(tab)
+                click(tab,'take-0-0')
+                tab.wait_for_selector('[data-do=next]')
+                after=saved(tab)
+                assert after['level']==level and after['coins']==before['coins']+150
+                assert after['inventory']==[v+1 for v in before['inventory']]
+                return after
+            def view_all(tab):
+                for idx,level in enumerate([20,50,100,200],1):
+                    progress=seed_arrival(tab,level)
+                    assert progress['journey']['due']==idx
+                    assert progress['stationRewards'].count(idx)==1
+                    snap(tab,'gift-'+str(level))
+                    if idx==2:
+                        click(tab,'home')
+                        tab.reload()
+                        assert not tab.locator('.cinema').count()
+                        click(tab,'classic')
+                    else:click(tab,'next')
+                    for j in range(3):
+                        chapter(tab,idx,j)
+                        snap(tab,f'chapter-{idx}-{j}')
+                        if j==1 and idx==1:
+                            tab.reload()
+                            chapter(tab,idx,j)
+                        if j==2 and idx==3:click(tab,'leaveStory')
+                        else:click(tab,'read')
+                    tab.wait_for_selector('.board.zone'+str(idx))
+                    snap(tab,'arrive-'+str(level))
+                    post=saved(tab)
+                    assert post['active']['level']==level and post['journey']['due'] is None
+                    assert post['coins']==progress['coins'] and post['record']==progress['record']
+                    assert post['active']['elapsed']==0
+                    back_to_home(tab)
+                    click(tab,'classic')
+                    assert not tab.locator('.cinema').count()
+                    back_to_home(tab)
+                print('PASS all four arrivals, reopen after results, rejoin halfway, skip, once-only reward')
+            if scenario in ('story','story-webkit'):
+                chapter(page,0,0)
+                snap(page,'episode')
+                assert saved(page)['active'] is None and not saved(page)['journey']['intro']
+                click(page,'read')
+                chapter(page,0,1)
+                snap(page,'letter')
+                page.reload()
+                chapter(page,0,1)
+                click(page,'previous')
+                chapter(page,0,0)
+                page.keyboard.press('ArrowRight')
+                chapter(page,0,1)
+                page.keyboard.press('ArrowRight')
+                chapter(page,0,2)
+                snap(page,'stars')
+                click(page,'read')
+                page.wait_for_selector('.board')
+                assert saved(page)['journey']['intro']
+                assert saved(page)['active']['elapsed']==0
+                snap(page,'board')
+                solve(page)
+                snap(page,'first-furniture')
+                click(page,'loft')
+                art_ready(page)
+                snap(page,'loft')
+                assert page.locator('.tile').count()==12 and page.locator('.tile.mine').count()==1
+                click(page,'furnish-0')
+                assert saved(page)['journey']['placed']==[0]
+                snap(page,'rug')
+                click(page,'journal')
+                snap(page,'locked')
+                assert page.locator('.letterRow:not(:disabled)').count()==1
+                before=saved(page)
+                click(page,'watch-0')
+                click(page,'leaveStory')
+                page.wait_for_selector('.page-journal')
+                assert before==saved(page)
+                click(page,'back')
+                click(page,'back')
+                page.wait_for_selector('.page-results')
+                click(page,'home')
+                page.reload()
+                assert not page.locator('.cinema').count()
+                click(page,'loft')
+                assert page.locator('.placed0').is_visible()
+                click(page,'furnish-0')
+                assert not page.locator('.placed0').is_visible()
+                assert saved(page)['journey']['placed']==[]
+                click(page,'back')
+                click(page,'map')
+                click(page,'journal')
+                click(page,'back')
+                click(page,'port-0')
+                click(page,'watch-0')
+                page.keyboard.press('Escape')
+                page.wait_for_selector('.page-port')
+                click(page,'back')
+                click(page,'back')
+                if scenario=='story':
+                    view_all(page)
+                else:
+                    after=seed_arrival(page,20)
+                    click(page,'next')
+                    chapter(page,1,0)
+                    snap(page,'school')
+                    click(page,'leaveStory')
+                    page.wait_for_selector('.board.zone1')
+                    back_to_home(page)
+                    edit(page,level=200,cleared=199,active=None)
+                click(page,'loft')
+                for i in range(12):
+                    click(page,'furnish-'+str(i))
+                assert page.locator('.tile[aria-pressed=true]').count()==12
+                assert page.locator('.piece:visible').count()==12
+                snap(page,'full')
+                click(page,'furnish-11')
+                assert page.locator('.tile[aria-pressed=true]').count()==11
+                snap(page,'day')
+                click(page,'journal')
+                snap(page,'unlocked')
+                before=saved(page)
+                click(page,'watch-4')
+                for j in range(3):
+                    chapter(page,4,j)
+                    click(page,'read')
+                assert saved(page)==before
+                click(page,'back')
+                click(page,'back')
+                page.reload()
+                click(page,'loft')
+                assert len(saved(page)['journey']['placed'])==11
+                click(page,'back')
+                print('PASS journal, earned furniture, placement, storage, full room and persistence')
+                skip=new(320,568)
+                chapter(skip,0,0)
+                click(skip,'leaveStory')
+                assert saved(skip)['journey']['intro']
+                skip.reload()
+                skip.wait_for_selector('[data-do=classic]')
+                assert not skip.locator('.cinema').count()
+                skip.goto(url+'?from=test#story')
+                chapter(skip,0,0)
+                click(skip,'leaveStory')
+                assert not skip.locator('.cinema').count()
+                skip.close()
+                old=new(375,812)
+                prior=saved(old)
+                prior.pop('journey',None)
+                prior.update(level=51,cleared=50,coins=411,inventory=[4,2,3,8],stationRewards=[1,2])
+                old.evaluate("p=>localStorage.setItem('bay.post.game.v1',JSON.stringify(p))",prior)
+                old.reload()
+                old.wait_for_selector('[data-do=classic]')
+                assert not old.locator('.cinema').count()
+                now=saved(old)
+                assert now['coins']==411 and now['stationRewards']==[1,2] and now['id']==prior['id']
+                assert len(now['journey']['placed'])==9
+                click(old,'classic')
+                old.wait_for_selector('.board.zone2')
+                active=saved(old)
+                active.pop('journey')
+                old.evaluate("p=>localStorage.setItem('bay.post.game.v1',JSON.stringify(p))",active)
+                old.reload()
+                click(old,'classic')
+                assert saved(old)['active']==active['active']
+                old.close()
+                for where,selector in [('#rescue','.page-training'),('#room=ABC456','.page-waiting'),('#friend=0123456789abcdef-9','.page-friends'),('#loft','.page-loft')]:
+                    tab=new(390,844,url+where)
+                    tab.wait_for_selector(selector)
+                    assert not tab.locator('.cinema').count()
+                    tab.close()
+                print('PASS legacy, first skip, story entry and social links')
+            if scenario=='panels':
+                for width,height in [(320,568),(360,640),(375,667),(390,844),(430,932),(393,852),(412,915),(768,1024),(844,390),(1280,856)]:
+                    tab=new(width,height)
+                    if width==393:tab.evaluate("""()=>{const s=document.documentElement.style;s.setProperty('--safe-top','56px');s.setProperty('--safe-bottom','34px')}""")
+                    for step in range(3):
+                        snap(tab,f'opening-{width}-{step}')
+                        chapter(tab,0,step)
+                        click(tab,'read')
+                    back_to_home(tab)
+                    edit(tab,level=200,cleared=199,active=None,journey=dict(intro=True,checked=0,placed=list(range(12))))
+                    snap(tab,f'home-{width}')
+                    click(tab,'loft')
+                    art_ready(tab)
+                    snap(tab,f'loft-{width}')
+                    print('ROOM LAYOUT',width,tab.locator('.inner').evaluate('e=>[e.scrollHeight,e.clientHeight,e.scrollWidth,e.clientWidth]'))
+                    click(tab,'journal')
+                    snap(tab,f'journal-{width}')
+                    click(tab,'watch-3')
+                    chapter(tab,3,0)
+                    snap(tab,f'air-{width}')
+                    tab.close()
+                print('PASS story and loft on ten layouts')
+
         if scenario in ('cartons','cartons-webkit'):
             page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
             snap(page,'before')
@@ -169,7 +401,7 @@ with sync_playwright() as p:
                         a.starts.push([when,offset-this.loopStart,this.loopEnd-this.loopStart,this.buffer.duration])
                         a.live++;a.max=Math.max(a.max,a.live)
                         this.addEventListener('ended',()=>a.live--)
-                    }else{
+                    }else if(a.clips.includes(this.buffer.duration)){
                         a.calls.push([when,this.buffer.duration,document.querySelector('#meter')?.textContent])
                         a.current++
                         this.addEventListener('ended',()=>a.current--)
