@@ -68,6 +68,274 @@ with sync_playwright() as p:
     browser=p.webkit.launch() if scenario=='webkit' or scenario.endswith('-webkit') else p.chromium.launch(args=['--enable-unsafe-swiftshader'])
     page=new()
     try:
+        if scenario in ('shop','shop-webkit','orders','orders-webkit'):
+            def vault():
+                return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            def load_state(**kw):
+                page.evaluate("""patch=>{const k='bay.post.game.v1',s=JSON.parse(localStorage.getItem(k))
+                 localStorage.setItem(k,JSON.stringify({...s,...patch}))}""",kw)
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_selector('.shopEntry')
+                page.evaluate('document.fonts.ready')
+            def ver():
+                return page.evaluate("new URL(document.querySelector('script[type=module]').src).searchParams.get('b')")
+            def press(name):click(page,name)
+            def pose(root):
+                return page.locator(root+' .otter').first.get_attribute('data-look')
+        if scenario in ('shop','shop-webkit'):
+            sizes=[]
+            report={'version':ver(),'layouts':sizes}
+            def inspect_view(name):
+                snap(page,name)
+                data=page.evaluate("""()=>{
+                  const sel=s=>document.querySelector(s),rect=e=>e.getBoundingClientRect(),issue=[]
+                  const ui=sel('.page-shop'),r=rect(sel('#screen'))
+                  const area=ui?ui.querySelector('.inner'):null
+                  const overlap=(a,b)=>a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1
+                  const boxes=[...(ui||sel('.wallet')).querySelectorAll('button')]
+                  for(const [i,button] of boxes.entries()){
+                    const b=rect(button),key=button.dataset.do
+                    if(!button.disabled&&!button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)))issue.push(['blocked',key])
+                    if(b.left<r.left-1||b.right>r.right+1||b.top<r.top-1||b.bottom>r.bottom+1)issue.push(['outside',key])
+                    if(!button.matches('.counter,.close')&&(button.scrollWidth>button.clientWidth+2||button.scrollHeight>button.clientHeight+2))issue.push(['overflow',key,button.scrollWidth-button.clientWidth,button.scrollHeight-button.clientHeight])
+                    for(const other of boxes.slice(i+1))if(overlap(rect(other),b))issue.push(['overlap',key,other.dataset.do])
+                  }
+                  if(ui){
+                    for(const e of ui.querySelectorAll('.swingSign,.marketTab,.goodTile strong,.priceTag,.shopCoins,.swingSign strong,.marketFoot>span')){
+                      if(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)issue.push(['copy',e.className||e.textContent,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])
+                    }
+                    const sign=rect(sel('.swingSign'))
+                    for(const part of sel('.swingSign').children){
+                      const a=rect(part)
+                      if(a.top<sign.top-1||a.bottom>sign.bottom+1||a.left<sign.left||a.right>sign.right)issue.push(['outside sign',part.textContent])
+                    }
+                    if(overlap(rect(sel('.shopCoins')),rect(sel('.page-shop h2')))||overlap(rect(sel('.shopCoins')),rect(sel('.page-shop .close'))))issue.push(['balance'])
+                    for(const x of ui.querySelectorAll('.lookIcon use'))if(x.getBBox().width<200)issue.push(['missing hat',x.getAttribute('href')])
+                    for(const x of ui.querySelectorAll('img'))if(!x.naturalWidth)issue.push(['image',x.src])
+                  }
+                  return {stage:[innerWidth,innerHeight],issue,scroll:area?area.scrollHeight-area.clientHeight:0}
+                }""")
+                sizes.append(dict(name=name,**data))
+                if data['issue'] or data['scroll']>2:print('SHOP CHECK',name,data,flush=True)
+            assert vault()['coins']==100
+            inspect_view('home')
+            press('shop')
+            assert pose('.tryOn')=='citrus'
+            inspect_view('shop')
+            for w,h in [(320,480),(320,568),(360,640),(390,844),(430,932),(1280,800)]:
+                page.set_viewport_size(dict(width=w,height=h))
+                inspect_view('hats-'+str(w)+'x'+str(h))
+                press('shelf-stock')
+                press('inspect-wand')
+                inspect_view('props-'+str(w)+'x'+str(h))
+                assert page.locator('.buyIt').is_disabled()
+                press('inspect-heart')
+                assert page.locator('.buyIt').get_attribute('data-action')=='full'
+                press('shelf-looks')
+            page.set_viewport_size(dict(width=390,height=844))
+            press('inspect-berry')
+            assert pose('.tryOn')=='berry'
+            assert vault()['wardrobe']['wearing']=='pilot'
+            inspect_view('berry')
+            press('sale')
+            expect(page.locator('.page-earn')).to_contain_text('经典闯关')
+            snap(page,'income')
+            press('back')
+            press('inspect-citrus')
+            press('sale')
+            snap(page,'confirm')
+            expect(page.locator('.bill')).to_contain_text('100')
+            press('back')
+            assert vault()['coins']==100
+            press('sale')
+            press('checkout')
+            assert vault()['coins']==20 and vault()['wardrobe']=={'owned':['pilot','citrus'],'wearing':'citrus'}
+            assert page.locator('.buyIt').is_disabled()
+            page.wait_for_timeout(1400)
+            inspect_view('equipped')
+            press('inspect-pilot')
+            press('sale')
+            assert vault()['coins']==20 and vault()['wardrobe']['wearing']=='pilot'
+            page.locator('[data-do="inspect-pilot"]').focus()
+            page.keyboard.press('ArrowRight')
+            assert pose('.tryOn')=='citrus'
+            page.locator('.buyIt').press('Enter')
+            assert vault()['coins']==20
+            page.keyboard.press('Escape')
+            assert pose('.rider.first')=='citrus'
+            assert page.locator('#purse').inner_text()=='20'
+            page.reload()
+            page.wait_for_selector('.shopEntry')
+            assert pose('.rider.first')=='citrus' and pose('.rider.second')=='sailor'
+            snap(page,'dressed')
+            press('classic')
+            assert pose('.actor')=='citrus'
+            snap(page,'in-game')
+            solve(page)
+            expect(page.locator('.shopReceipt')).to_contain_text('已领 50 金币')
+            assert vault()['coins']==70
+            snap(page,'result')
+            press('shop')
+            press('inspect-luna')
+            snap(page,'luna')
+            press('back')
+            assert vault()['coins']==70 and len(vault()['record'])==1
+            page.evaluate('window.otterRewardedVideo=async()=>true')
+            press('bonus')
+            page.wait_for_selector('.shopReceipt')
+            assert vault()['coins']==170
+            press('shop')
+            press('back')
+            assert vault()['coins']==170 and len(vault()['record'])==1
+            assert not page.locator('[data-do="bonus"]').count()
+            report['firstPurchase']={'price':80,'remaining':20,'pass':70,'afterBonus':170}
+            print('PASS all size shelves, cancellation, insufficient funds, keyboard, outfits, first reward and no duplicate bonuses')
+            press('home')
+            load_state(level=10,cleared=9,coins=800,energy=4,inventory=[0,0,0,0],active=None)
+            press('classic')
+            page.locator('.cargo:enabled').first.tap()
+            press('pause')
+            press('exit')
+            prior=vault()['active']
+            press('shop')
+            press('shelf-stock')
+            press('inspect-parcel')
+            inspect_view('bundle')
+            press('sale')
+            snap(page,'bill')
+            press('checkout')
+            assert vault()['coins']==500 and vault()['inventory']==[1]*4
+            press('inspect-add')
+            inspect_view('supplies')
+            press('sale')
+            page.locator('[data-do="checkout"]').evaluate('e=>{e.click();e.click()}')
+            assert vault()['coins']==420 and vault()['inventory']==[2,1,1,1]
+            assert vault()['active']==prior
+            press('back')
+            press('energy')
+            press('shop')
+            inspect_view('refill')
+            press('sale')
+            press('checkout')
+            assert vault()['coins']==370 and vault()['energy']==5
+            assert page.locator('.buyIt').is_disabled()
+            press('back')
+            expect(page.locator('.page-energy')).to_contain_text('5 / 5')
+            press('back')
+            press('classic')
+            assert vault()['active']==prior
+            press('prop-0')
+            press('use-0')
+            assert vault()['inventory']==[1]*4 and vault()['coins']==370 and len(vault()['active']['tray'])==6
+            snap(page,'stocked')
+            press('pause')
+            press('exit')
+            report['restock']={'before':800,'after':370,'inventory':vault()['inventory'],'energy':vault()['energy'],'tray':6}
+            print('PASS stock purchase, simultaneous repeat click, active game preserved, energy recovery, use inventory once')
+            preferences={**vault()['settings'],'motion':False}
+            load_state(coins=999999,settings=preferences,energy=5,inventory=[99,0,2,1])
+            page.set_viewport_size(dict(width=320,height=480))
+            inspect_view('wallet-small')
+            press('shop')
+            for look in ['pilot','citrus','berry','crab','whale','luna']:
+                press('inspect-'+look)
+                assert pose('.tryOn')==look
+                inspect_view('small-'+look)
+            press('shelf-stock')
+            for item in ['heart','add','wand','mix','bag','parcel']:
+                press('inspect-'+item)
+                inspect_view('small-'+item)
+                if item in ['heart','add','parcel']:assert page.locator('.buyIt').is_disabled()
+            assert page.evaluate("document.querySelector('.page-shop').getAnimations({subtree:true}).length")==0
+            press('inspect-mix')
+            press('sale')
+            page.evaluate("""()=>{const orig=Storage.prototype.setItem
+               Storage.prototype.setItem=function(k,v){if(k==='bay.post.game.v1')throw new Error('no space');orig.call(this,k,v)}}""")
+            press('checkout')
+            expect(page.locator('#toast')).to_contain_text('未扣金币')
+            assert vault()['coins']==999999 and vault()['inventory']==[99,0,2,1]
+            press('back')
+            page.set_viewport_size(dict(width=390,height=844))
+            page.goto(url+'#shop')
+            page.wait_for_selector('.page-shop')
+            assert vault()['coins']==999999 and vault()['wardrobe']['wearing']=='citrus'
+            press('inspect-whale')
+            press('sale')
+            press('checkout')
+            assert vault()['coins']==999399
+            press('back')
+            press('relay')
+            press('local')
+            assert pose('.actor')=='pilot'
+            print('PASS full limits, failed storage, reduced motion, direct shop link and team uniforms')
+            report['problems']=[v for v in sizes if v['issue'] or v['scroll']>2]
+            (dest/'shop.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+            assert not report['problems'],report['problems'][:3]
+            print('PASS checked shop visual bounds',len(sizes))
+        if scenario in ('orders','orders-webkit'):
+            report={'version':ver(),'unique':[]}
+            load_state(level=2,cleared=1,active=None,variant=0)
+            page.evaluate("""()=>{const rand=crypto.getRandomValues.bind(crypto)
+              crypto.getRandomValues=x=>x instanceof Uint32Array&&x.length===1?x.fill(5):rand(x)}""")
+            press('classic')
+            for key in '22 20 10 12 01 00 02 02 11 01 10 21 20 21 12 11'.split():
+                press('take-'+'-'.join(key))
+                active=vault()['active']
+                tickets=[o['type'] for o in active['orders'] if o]
+                assert len(tickets)==len(set(tickets))
+                report['unique'].append(tickets)
+            assert active['orders'][1]=={'id':3,'type':1,'have':1,'need':3}
+            assert active['queue'][0]['id']==6
+            page.wait_for_timeout(500)
+            snap(page,'first-in')
+            press('take-2-2')
+            expect(page.locator('#o1 strong')).to_have_text('2 / 3')
+            assert vault()['active']['orders'][1]['id']==3
+            snap(page,'first-filled')
+            print('PASS second level actual 17 taps. Same-type ticket waits for older one on the right')
+            press('pause')
+            press('exit')
+            # Model the exact older save: the skipped ticket was on the left.
+            active['queue'][0],active['orders'][0]=active['orders'][0],active['queue'][0]
+            load_state(active=active)
+            press('classic')
+            expect(page.locator('#o0')).to_have_attribute('data-priority','排队')
+            expect(page.locator('#o1')).to_have_attribute('data-priority','先装')
+            snap(page,'old-before')
+            press('take-2-2')
+            page.wait_for_timeout(430)
+            expect(page.locator('#o1 strong')).to_have_text('2 / 3')
+            assert page.locator('#o1 .packed.filled').count()==2 and page.locator('#o0 .packed.filled').count()==0
+            assert vault()['active']['orders'][1]['have']==2
+            snap(page,'old-after')
+            report['restored']=vault()['active']['orders']
+            print('PASS restored legacy collision, label priority and actual pack cells agree')
+            press('pause')
+            press('exit')
+            extra=vault()['active']
+            extra['level']=10
+            extra['rows']=[[[1,1,1],[1,1,1]],[[0,0,0]],[[1,1,1]]]
+            extra['locks']=[0]*3
+            extra['orders']=[dict(id=6,type=1,have=1,need=3),dict(id=2,type=1,have=2,need=3)]
+            extra['queue']=[dict(id=7,type=1,have=0,need=3),dict(id=8,type=0,have=0,need=3),dict(id=9,type=1,have=0,need=3)]
+            extra.update(done=2,shipped=2,total=7,bag=[],tray=[None]*5,assists=0)
+            load_state(level=10,cleared=9,active=extra)
+            press('classic')
+            page.evaluate('window.otterRewardedVideo=async()=>true')
+            press('extra')
+            page.wait_for_selector('#o2 .ticket')
+            assert vault()['active']['orders'][2]['type']==0
+            report['extra']=[o['id'] for o in vault()['active']['orders']]
+            snap(page,'three')
+            press('prop-1')
+            press('use-1')
+            assert vault()['active']['orders'][0]['have']==1
+            assert vault()['active']['orders'][1] is None
+            assert not page.locator('#orders [data-priority]').count()
+            page.wait_for_timeout(650)
+            snap(page,'dispatched')
+            print('PASS third order skips duplicates, wand completes the oldest and releases FIFO')
+            (dest/'orders.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
         if scenario in ('story','story-webkit','panels','tour','tour-webkit'):
             def saved(tab):
                 return tab.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")

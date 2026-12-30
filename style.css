@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=790cd0dcd2') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=e8be94821a') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=e00f8e7053') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=1f33459c71') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -1179,4 +1179,118 @@ body:after{opacity:.48}
  .page-archives .level-grid .starRow{height:3.65cqw}
  .page-archives .level-grid small{font-size:2.87cqw}
  .page-results .classicActions{margin-bottom:1.6cqw}
+}
+
+/* A coin counter with a large yellow price tag, on the existing HUD row. */
+.wallet{gap:2.2cqw}
+.wallet .shopEntry{min-width:0;margin-left:3cqw;padding:0 0 0 7.1cqw;gap:1.4cqw;flex-shrink:0;font-size:4.05cqw}
+.wallet .shopEntry:before{position:absolute;content:"";inset:-1.45cqw 0 -1.6cqw -2cqw}
+.shopEntry strong{min-width:7.4cqw;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.shopEntry span,.shopReceipt b{position:relative;display:flex;align-items:center;justify-content:center;gap:1.2cqw;font-size:3.7cqw;line-height:1;white-space:nowrap;min-height:7.9cqw;padding:0 1.9cqw 0 2.15cqw;color:#72350f;text-shadow:0 .38cqw #fff59c;border-radius:8cqw;background:linear-gradient(#fffa89,#ffc337 65%);box-shadow:inset 0 .67cqw #fffac6,inset 0 -.69cqw #f1901b}
+.shopEntry i{width:0;height:0;border-top:1.09cqw solid transparent;border-bottom:1.09cqw solid transparent;border-left:1.45cqw solid #8c4119}
+.shopEntry span{margin:-.1cqw -.1cqw -.1cqw 0}
+.shopReceipt.info{margin:0 auto;gap:1.8cqw;padding:.4cqw 0;font-size:3.85cqw;font-weight:900;color:#80431d;min-height:8.3cqw}
+.shopReceipt.info>img{width:6.6cqw;height:6.6cqw}
+.shopReceipt b{min-height:7.3cqw;font-size:3.46cqw;border:.43cqw solid #a85829;padding:0 2.2cqw;box-shadow:inset 0 .54cqw #fffac6,inset 0 -.58cqw #ffae2f,0 .42cqw #a85829}
+.shopReceipt:after{position:absolute;content:"";inset:-.73cqw -2cqw}
+/* Existing saves can contain two partially filled tickets of the same type. */
+#orders .order[data-priority]:after{content:attr(data-priority);position:absolute;z-index:3;bottom:0;right:4%;border:.42cqw solid #fff9da;border-radius:4cqw;padding:.6cqw 1.6cqw;color:white;font-size:min(3.22cqw,1.8cqh);line-height:1.12;background:#087563;box-shadow:0 .5cqw #4d341d}
+#orders .order[data-priority="排队"]:after{background:#435879}
+#orders .order[data-priority="排队"] .ticket{background:#e7effb;color:#455a73}
+#orders .order[data-priority="排队"] .carton{opacity:.76}
+.page-shop{--coffee:#743b20;--mint:#08776a;width:93%;background:linear-gradient(#fff2ce,#ffdea0 61%,#fff8dc);border-color:#10385f}
+.page-shop>header{display:flex;flex-direction:row;flex-shrink:0;justify-content:flex-start;padding:1.8cqw 14cqw 1.9cqw 2.7cqw;gap:1.4cqw;min-height:14cqw}
+.page-shop>header h2{display:flex;align-items:center;gap:.94cqw;font-size:5.7cqw;white-space:nowrap}
+.page-shop>header h2:before{content:"";width:10cqw;height:10cqw;background:url('./art/market-bag.svg') center/contain no-repeat;filter:drop-shadow(0 .7cqw #11578c)}
+.shopCoins{margin-left:auto;display:flex;align-items:center;justify-content:center;gap:.9cqw;min-width:22cqw;max-width:39cqw;position:relative;height:8.1cqw;padding:0 2cqw 0 6.9cqw;border:.52cqw solid #ffd77b;border-radius:10cqw;background:linear-gradient(#0c355f,#135990);box-shadow:inset 0 1cqw #0a2f50,0 .58cqw #075f92;color:#fffaad;font-size:4.25cqw;text-shadow:0 .5cqw #14345a}
+.shopCoins img{width:10cqw;height:10cqw;position:absolute;left:-3cqw;rotate:-12deg;filter:drop-shadow(0 .54cqw #0e3761)}
+.shopCoins span{overflow:hidden;text-overflow:ellipsis}
+.page-shop .inner{gap:0;padding:0 3.6cqw 1.9cqw;max-height:none;min-height:0;overflow-x:hidden;line-height:1.18;scrollbar-width:none}
+.marketStage{position:relative;height:min(43cqw,21.7cqh);margin:0 -3.55cqw;background:#79e4fe url('./art/market-pier.svg') center/100% 100%;isolation:isolate;overflow:hidden;border-bottom:.67cqw solid #974323}
+.tryOn{position:absolute;left:2%;width:44%;top:15%;height:80%;display:grid;place-items:center}
+.tryOn:before{content:"";position:absolute;z-index:-1;bottom:-2.5%;left:19%;width:62%;height:10%;background:#ae502a6b;border-radius:50%}
+.tryOn .otter,.tryOn .supplyIcon{height:100%;width:100%;position:absolute;top:0;left:0;filter:drop-shadow(0 .52cqw .03cqw #ffffc9) drop-shadow(0 .8cqw .6cqw #854a2645);animation:fitting .28s ease-out}
+.tryOn .supplyIcon{width:78%;height:80%;left:11%;top:10%;rotate:-7deg}
+@keyframes fitting{from{transform:translateY(6%) rotate(-6deg) scale(.88)}58%{transform:translateY(-3%) rotate(3deg) scale(1.04)}}
+.swingSign{position:absolute;top:24%;bottom:10%;width:51%;right:4.1%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:.67cqw solid #803b25;border-radius:3.33cqw;color:var(--coffee);background:linear-gradient(170deg,#fffefa,#fff4cf);box-shadow:inset 0 0 0 .84cqw #ffbd63,inset 0 0 0 1.38cqw #fff,0 .96cqw #b45328,0 1.6cqw #713222,0 2.6cqw #73353338;padding:1cqw 2.1cqw;gap:min(1.07cqw,.55cqh)}
+.swingSign:before,.swingSign:after{content:"";position:absolute;width:1.32cqw;height:20%;bottom:96%;border-radius:3cqw;background:repeating-linear-gradient(40deg,#ffe192 0 .8cqw,#ca7038 .9cqw 1.32cqw);border:.45cqw solid #7f3924}
+.swingSign:before{left:9%}.swingSign:after{right:9%}
+.swingSign b{font-size:3.16cqw;color:var(--mint);line-height:1.35;padding:0 2cqw;border-radius:5cqw;background:#caf1d8}
+.swingSign strong{font-size:4.95cqw;line-height:1.18;white-space:nowrap;letter-spacing:.02em}
+.swingSign span{font-size:3.1cqw;line-height:1.33;max-width:100%;color:#775039;text-wrap:pretty}
+.marketTabs{display:grid;grid-template-columns:1fr 1fr;gap:.7cqw;background:#9a552d;box-shadow:inset 0 1cqw #75351c,0 .55cqw #fff5d2;border-radius:4.5cqw;padding:.76cqw;margin:3.1cqw 0 2.7cqw}
+.marketTab{height:10.55cqw;gap:1.62cqw;background:linear-gradient(#f1b762,#e89b4a);color:#67321b;font-size:4.17cqw;border-radius:3.7cqw;box-shadow:inset 0 .7cqw #cb6b2a,inset 0 -.42cqw #ffcf76;text-shadow:0 .36cqw #ffcc83}
+.marketTab small{font-size:3.15cqw;background:#77361066;color:white;text-shadow:0 .37cqw #783a25;padding:.33cqw 1.2cqw .45cqw;border-radius:3cqw}
+.marketTab[aria-pressed=true]{background:linear-gradient(#5aeffe,#16badf 48%,#109fdc 49%,#1284ce);box-shadow:inset 0 .78cqw #aeffff,inset 0 -.84cqw #1c68b4;color:#fffbea;paint-order:stroke fill;-webkit-text-stroke:.55cqw #153d72;text-shadow:0 .6cqw #194581}
+.marketTab[aria-pressed=true] small{background:#0e569a;text-shadow:none;-webkit-text-stroke:0}
+.goodsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.6cqw 1.95cqw}
+.goodTile{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.46cqw;height:min(31.9cqw,16.65cqh);min-height:25cqw;background:linear-gradient(#fffef5,#fff1cd);border:.55cqw solid #a25b2c;box-shadow:inset 0 0 0 .55cqw #fff,0 .95cqw #ce783b,0 1.32cqw #924825;border-radius:3.75cqw;color:var(--coffee);padding:1cqw .4cqw 1.18cqw}
+.goodTile[aria-pressed=true]{border-color:#185996;box-shadow:inset 0 0 0 .61cqw white,0 0 0 .46cqw #3acffe,0 .99cqw #2a9ada,0 1.45cqw #164582;background:linear-gradient(#e6ffff,#91e5ff);color:#123d68}
+.goodTile[aria-pressed=true]:after{position:absolute;content:"";right:.83cqw;top:.83cqw;width:4.8cqw;height:4.8cqw;border:.36cqw solid white;border-radius:50%;background:#1481cf;box-shadow:0 .4cqw #125190}
+.goodTile[aria-pressed=true]:before{position:absolute;z-index:1;content:"";width:2.22cqw;height:1.12cqw;transform:rotate(-48deg);border-left:.68cqw solid white;border-bottom:.68cqw solid white;top:2.24cqw;right:2.06cqw}
+.goodTile strong{font-size:3.56cqw;line-height:1.35;white-space:nowrap}
+.goodsArt{position:relative;width:94%;flex:1 1 0;min-height:0;display:grid;place-items:center}
+.goodsArt:before{content:"";position:absolute;inset:12% 14% 2%;background:radial-gradient(ellipse,#ffce54aa 10%,transparent 68%)}
+.goodsArt .lookIcon,.goodsArt .supplyIcon{position:absolute;width:100%;height:95%;filter:drop-shadow(0 .65cqw .1cqw #9e582845);pointer-events:none}
+.goodsArt .lookIcon{rotate:-6deg}
+.inStock{position:absolute;left:-.35cqw;top:.24cqw;font-size:2.97cqw;color:#174474;line-height:1.31;background:#edfaff;border-radius:3cqw;padding:0 .66cqw;border:.29cqw solid #68a6d2}
+.priceTag{display:flex;align-items:center;justify-content:center;gap:.7cqw;height:6.2cqw;min-width:75%;background:#ffe1a1;box-shadow:inset 0 .4cqw #de943661,0 .26cqw white;border-radius:5cqw;font-size:3.58cqw;white-space:nowrap;color:#803919}
+.priceTag img{height:5.55cqw;width:5.55cqw;rotate:-10deg}
+.wear .priceTag,.wearing .priceTag{background:#bcf8dc;color:#06634d;font-size:3.25cqw;box-shadow:inset 0 .5cqw #0d90674a}
+.wearing .priceTag{background:#098670;color:white}
+.goodTile.locked .goodsArt{opacity:.62;filter:saturate(.58)}
+.goodTile:is(.locked,.limit,.full) .priceTag{font-size:3.07cqw;color:#345476;background:#e0ebfa;box-shadow:inset 0 .4cqw #6f9aba48;min-width:90%}
+.locked .priceTag img{width:4.5cqw;height:4.5cqw;rotate:0deg}
+.marketFoot{display:flex;flex-direction:column;gap:1.8cqw;align-items:center;margin-top:3.86cqw}
+.marketFoot>span{font-size:3.25cqw;color:#7c4829;line-height:1.35}
+.marketFoot .buyIt{width:93%;font-size:4.73cqw;min-height:13cqw;border-radius:6cqw;padding:1.32cqw 1cqw;letter-spacing:.02em}
+.marketFoot .buyIt img{height:8.22cqw;width:8.22cqw}
+.marketFoot .buyIt b{font-size:4cqw;border-left:.41cqw solid #c9faff;padding-left:2cqw}
+.marketFoot .buyIt:disabled{opacity:1;filter:none;--stripe:#fffdf8;--bg:#e1ddd2;--line:#795d4d;--shade:#b4987b;--face:#6a5040}
+.income{font-size:3.44cqw;margin-top:1.5cqw;min-height:8.7cqw;color:#155b8a}
+.income:after{position:absolute;content:"";bottom:.78cqw;width:93%;border-bottom:.32cqw dashed #5592a1}
+.proofArt{position:relative;display:grid;place-items:center;border-radius:50%;height:min(37cqw,21cqh);background:radial-gradient(ellipse 48% 52%,#fff0ac 30%,#ffde7969 65%,transparent 100%)}
+.proofArt>*{position:absolute;width:75%;height:100%;filter:drop-shadow(0 1.15cqw .13cqw #ae54282b)}
+.page-cashier .inner,.page-earn .inner{padding-bottom:4cqw}
+.page-cashier h3{font-size:5.24cqw;color:#733d21}
+.page-cashier .inner p.sub{margin-top:-1.98cqw;font-size:3.58cqw}
+.bill{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1cqw;border-block:.42cqw dashed #cb8744;padding:2cqw;color:#783916;background:#fff2c4}
+.bill b{display:flex;justify-content:flex-end;align-items:center;gap:1cqw;font-size:4.24cqw}
+.bill img{width:6.2cqw}
+.page-cashier .twins{margin-top:1.2cqw}
+.incomeList{display:grid;gap:1.25cqw;margin:0 0 1.36cqw}
+.incomeList div{display:grid;grid-template-columns:11cqw 1fr auto;gap:2cqw;text-align:left;align-items:center;padding:2cqw 1.7cqw;border:.47cqw solid #f3ca78;background:#fff7d6;border-radius:3cqw;color:#65361c}
+.incomeList img{width:100%;height:11cqw}
+.incomeList small{font-size:3.13cqw;line-height:1.42;color:#78533d;display:block}
+.incomeList b{font-size:4.55cqw;color:#a34a19}
+.sold .tryOn>*{animation:badgeBounce .55s ease-out}
+.sparkleSale{position:absolute;left:24%;top:53%;pointer-events:none}
+.sparkleSale i{position:absolute;width:4cqw;height:5cqw;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 64%,50% 100%,35% 64%,0 50%,35% 36%);background:#fffde4;transform:rotate(calc(var(--k)*51deg));opacity:0;animation:salePop .65s calc(var(--k)*29ms) ease-out}
+@keyframes salePop{0%{opacity:1;translate:0;scale:.7}60%{opacity:1;scale:1.2}100%{opacity:0;scale:.93;transform:rotate(calc(var(--k)*51deg)) translateY(-21cqw)}}
+@container (min-aspect-ratio:54/100){
+ .marketTabs{margin:2.2cqw 0 2cqw}
+ .marketTab{height:9.7cqw}
+ .marketFoot{margin-top:2.95cqw;gap:1.15cqw}
+ .marketFoot .buyIt{min-height:11.4cqw}
+ .swingSign{top:21%;bottom:9%;gap:.45cqw}
+ .swingSign strong{font-size:4.53cqw}
+ .marketFoot .income{min-height:7.6cqw;margin-top:1.32cqw}
+ .page-shop .inner{padding-bottom:1.4cqw}
+ .goodTile{gap:.25cqw}
+}
+@container (min-aspect-ratio:63/100){
+ .page-shop>header{min-height:12.2cqw;padding-block:1.55cqw}
+ .page-shop>header h2:before{height:8.8cqw}
+ .marketStage{height:31cqw}
+ .swingSign{padding:.45cqw 1.5cqw;gap:.24cqw;top:19%;bottom:8%}
+ .swingSign b,.swingSign span{font-size:3cqw;line-height:1.22}
+ .goodTile{height:25.65cqw;gap:.07cqw;padding-block:.64cqw}
+ .goodTile strong{font-size:3.52cqw;line-height:1.25}
+ .priceTag{height:5.13cqw}
+ .priceTag img{height:4.9cqw}
+ .page-shop .inner{padding-bottom:1cqw}
+ .marketFoot{margin-top:2.65cqw}
+ .marketFoot .buyIt{min-height:10.64cqw;padding:.6cqw 1cqw}
+ .marketFoot .buyIt img{height:7cqw}
+ .marketFoot .income{min-height:7.45cqw;margin-top:1.2cqw}
 }
