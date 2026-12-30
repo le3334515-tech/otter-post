@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=e00f8e7053') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=1f33459c71') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=e83beb4c3d') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=6d2afde3f8') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -1189,10 +1189,9 @@ body:after{opacity:.48}
 .shopEntry span,.shopReceipt b{position:relative;display:flex;align-items:center;justify-content:center;gap:1.2cqw;font-size:3.7cqw;line-height:1;white-space:nowrap;min-height:7.9cqw;padding:0 1.9cqw 0 2.15cqw;color:#72350f;text-shadow:0 .38cqw #fff59c;border-radius:8cqw;background:linear-gradient(#fffa89,#ffc337 65%);box-shadow:inset 0 .67cqw #fffac6,inset 0 -.69cqw #f1901b}
 .shopEntry i{width:0;height:0;border-top:1.09cqw solid transparent;border-bottom:1.09cqw solid transparent;border-left:1.45cqw solid #8c4119}
 .shopEntry span{margin:-.1cqw -.1cqw -.1cqw 0}
-.shopReceipt.info{margin:0 auto;gap:1.8cqw;padding:.4cqw 0;font-size:3.85cqw;font-weight:900;color:#80431d;min-height:8.3cqw}
+.shopReceipt.info{margin:0 auto;gap:1.8cqw;padding:.42cqw 1.92cqw;font-size:3.85cqw;font-weight:900;color:#80431d;min-height:9cqw}
 .shopReceipt.info>img{width:6.6cqw;height:6.6cqw}
 .shopReceipt b{min-height:7.3cqw;font-size:3.46cqw;border:.43cqw solid #a85829;padding:0 2.2cqw;box-shadow:inset 0 .54cqw #fffac6,inset 0 -.58cqw #ffae2f,0 .42cqw #a85829}
-.shopReceipt:after{position:absolute;content:"";inset:-.73cqw -2cqw}
 /* Existing saves can contain two partially filled tickets of the same type. */
 #orders .order[data-priority]:after{content:attr(data-priority);position:absolute;z-index:3;bottom:0;right:4%;border:.42cqw solid #fff9da;border-radius:4cqw;padding:.6cqw 1.6cqw;color:white;font-size:min(3.22cqw,1.8cqh);line-height:1.12;background:#087563;box-shadow:0 .5cqw #4d341d}
 #orders .order[data-priority="排队"]:after{background:#435879}
@@ -1202,12 +1201,13 @@ body:after{opacity:.48}
 .page-shop>header{display:flex;flex-direction:row;flex-shrink:0;justify-content:flex-start;padding:1.8cqw 14cqw 1.9cqw 2.7cqw;gap:1.4cqw;min-height:14cqw}
 .page-shop>header h2{display:flex;align-items:center;gap:.94cqw;font-size:5.7cqw;white-space:nowrap}
 .page-shop>header h2:before{content:"";width:10cqw;height:10cqw;background:url('./art/market-bag.svg') center/contain no-repeat;filter:drop-shadow(0 .7cqw #11578c)}
-.shopCoins{margin-left:auto;display:flex;align-items:center;justify-content:center;gap:.9cqw;min-width:22cqw;max-width:39cqw;position:relative;height:8.1cqw;padding:0 2cqw 0 6.9cqw;border:.52cqw solid #ffd77b;border-radius:10cqw;background:linear-gradient(#0c355f,#135990);box-shadow:inset 0 1cqw #0a2f50,0 .58cqw #075f92;color:#fffaad;font-size:4.25cqw;text-shadow:0 .5cqw #14345a}
-.shopCoins img{width:10cqw;height:10cqw;position:absolute;left:-3cqw;rotate:-12deg;filter:drop-shadow(0 .54cqw #0e3761)}
+.shopCoins{margin-left:auto;display:flex;align-items:center;justify-content:center;gap:.9cqw;min-width:22cqw;max-width:39cqw;position:relative;height:10.6cqw;padding:0 2cqw 0 6.9cqw;isolation:isolate;color:#fffaad;font-size:4.25cqw;text-shadow:0 .5cqw #14345a}
+.shopCoins:before{content:"";position:absolute;inset:1.25cqw 0;border:.52cqw solid #ffd77b;border-radius:10cqw;background:linear-gradient(#0c355f,#135990);box-shadow:inset 0 1cqw #0a2f50,0 .58cqw #075f92;z-index:-1}
+.shopCoins:after{content:"";width:10cqw;height:10cqw;position:absolute;left:-3cqw;top:.3cqw;filter:drop-shadow(0 .54cqw #0e3761);background:url('./art/kit-coin.svg') center/contain no-repeat}
 .shopCoins span{overflow:hidden;text-overflow:ellipsis}
 .page-shop .inner{gap:0;padding:0 3.6cqw 1.9cqw;max-height:none;min-height:0;overflow-x:hidden;line-height:1.18;scrollbar-width:none}
 .marketStage{position:relative;height:min(43cqw,21.7cqh);margin:0 -3.55cqw;background:#79e4fe url('./art/market-pier.svg') center/100% 100%;isolation:isolate;overflow:hidden;border-bottom:.67cqw solid #974323}
-.tryOn{position:absolute;left:2%;width:44%;top:15%;height:80%;display:grid;place-items:center}
+.tryOn{position:absolute;left:2%;width:44%;top:18%;height:77%;display:grid;place-items:center}
 .tryOn:before{content:"";position:absolute;z-index:-1;bottom:-2.5%;left:19%;width:62%;height:10%;background:#ae502a6b;border-radius:50%}
 .tryOn .otter,.tryOn .supplyIcon{height:100%;width:100%;position:absolute;top:0;left:0;filter:drop-shadow(0 .52cqw .03cqw #ffffc9) drop-shadow(0 .8cqw .6cqw #854a2645);animation:fitting .28s ease-out}
 .tryOn .supplyIcon{width:78%;height:80%;left:11%;top:10%;rotate:-7deg}
@@ -1216,7 +1216,7 @@ body:after{opacity:.48}
 .swingSign:before,.swingSign:after{content:"";position:absolute;width:1.32cqw;height:20%;bottom:96%;border-radius:3cqw;background:repeating-linear-gradient(40deg,#ffe192 0 .8cqw,#ca7038 .9cqw 1.32cqw);border:.45cqw solid #7f3924}
 .swingSign:before{left:9%}.swingSign:after{right:9%}
 .swingSign b{font-size:3.16cqw;color:var(--mint);line-height:1.35;padding:0 2cqw;border-radius:5cqw;background:#caf1d8}
-.swingSign strong{font-size:4.95cqw;line-height:1.18;white-space:nowrap;letter-spacing:.02em}
+.swingSign strong{font-size:4.95cqw;line-height:1.5;margin-block:-.11em;white-space:nowrap;letter-spacing:.02em}
 .swingSign span{font-size:3.1cqw;line-height:1.33;max-width:100%;color:#775039;text-wrap:pretty}
 .marketTabs{display:grid;grid-template-columns:1fr 1fr;gap:.7cqw;background:#9a552d;box-shadow:inset 0 1cqw #75351c,0 .55cqw #fff5d2;border-radius:4.5cqw;padding:.76cqw;margin:3.1cqw 0 2.7cqw}
 .marketTab{height:10.55cqw;gap:1.62cqw;background:linear-gradient(#f1b762,#e89b4a);color:#67321b;font-size:4.17cqw;border-radius:3.7cqw;box-shadow:inset 0 .7cqw #cb6b2a,inset 0 -.42cqw #ffcf76;text-shadow:0 .36cqw #ffcc83}
@@ -1279,7 +1279,7 @@ body:after{opacity:.48}
  .goodTile{gap:.25cqw}
 }
 @container (min-aspect-ratio:63/100){
- .page-shop>header{min-height:12.2cqw;padding-block:1.55cqw}
+ .page-shop>header{min-height:12.2cqw;padding-block:.85cqw}
  .page-shop>header h2:before{height:8.8cqw}
  .marketStage{height:31cqw}
  .swingSign{padding:.45cqw 1.5cqw;gap:.24cqw;top:19%;bottom:8%}

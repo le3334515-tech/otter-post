@@ -256,7 +256,14 @@ with sync_playwright() as p:
             assert vault()['coins']==999999 and vault()['inventory']==[99,0,2,1]
             press('back')
             page.set_viewport_size(dict(width=390,height=844))
+            # Undo this tab's intentional storage outage. Check both the
+            # in-page hash navigation and a completely fresh shop entry.
+            page.reload(wait_until='domcontentloaded')
+            page.wait_for_selector('.shopEntry')
             page.goto(url+'#shop')
+            page.wait_for_selector('.page-shop')
+            press('back')
+            page.goto(url+'?entry=shop#shop')
             page.wait_for_selector('.page-shop')
             assert vault()['coins']==999999 and vault()['wardrobe']['wearing']=='citrus'
             press('inspect-whale')
