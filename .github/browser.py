@@ -2195,13 +2195,17 @@ with sync_playwright() as p:
             click(page,'pause')
             click(page,'exit')
             click(page,'rush')
+            # Use a repeatable six-slot overflow. A random run can still
+            # be playing after 60 taps thanks to automatic backfills.
+            fix_game_seed(page)
             click(page,'rushNow')
             snap(page,'rush')
-            for _ in range(60):
-                page.evaluate("""()=>{const want=[...document.querySelectorAll('.ticket img')].map(i=>i.alt);const list=[...document.querySelectorAll('.cargo:not(:disabled)')];(list.find(e=>!want.includes(e.querySelector('img').alt))||list[0])?.click()}""")
-                if page.locator('.board.danger .free').count()==0 and page.locator('.board.danger').count():break
-                page.wait_for_timeout(58)
+            for rc in '01 10 11 00 02 00 01 02 02 20 00 01 12 10 11 12'.split():
+                click(page,'take-'+'-'.join(rc))
             page.wait_for_selector('[data-do=poster]')
+            assert page.locator('#tray .slot').count()==6 and not page.locator('#tray .free').count()
+            assert page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1')).rushBest")==2
+            print('PASS rush confirmed six occupied slots and two deliveries before receipt')
             receipt(page,'rush')
             for w,h in [(320,568),(430,932),(1280,856)]:
                 tab=new(w,h)
