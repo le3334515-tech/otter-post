@@ -1809,7 +1809,7 @@ with sync_playwright() as p:
                   window.rounds=[]
                   new MutationObserver(()=>{
                     if(!cover.hidden)rounds.push({start:performance.now(),text:cover.innerText,time:document.querySelector('#time').innerText})
-                    else if(rounds.length)Object.assign(rounds.at(-1),{ms:performance.now()-rounds.at(-1).start,clock:document.querySelector('#time').innerText})
+                    else if(rounds.length&&rounds.at(-1).ms==null)Object.assign(rounds.at(-1),{ms:performance.now()-rounds.at(-1).start,clock:document.querySelector('#time').innerText})
                   }).observe(cover,{attributes:true,attributeFilter:['hidden']})
                 }""")
                 for n,cell in enumerate("02 10 01 00 12 22 21 20 11 00 02".split()):
@@ -1835,13 +1835,20 @@ with sync_playwright() as p:
                     assert not page.locator('.passTicket').count()
                 turns=page.evaluate('rounds')
                 print('PASS same phone',w,turns)
-                assert len(turns)==2 and all(955<=t['ms']<1550 and t['clock']==t['time'] for t in turns),turns
+                assert len(turns)==2 and all(950<=t['ms']<1250 and t['clock']==t['time'] for t in turns),turns
                 report['turns']+=turns
                 assert page.locator('.pips .off').count()==1
+                # Dismiss and restart while the third handoff has the shelves locked.
+                for cell in '01 22 00 10'.split():page.locator('#g'+cell+':enabled').tap()
+                expect(page.locator('.passTicket strong')).to_have_text('换蓝方')
                 click(page,'pause')
                 click(page,'restart')
                 page.wait_for_selector('.cargo:enabled')
                 assert not page.locator('.passTicket').count()
+                page.keyboard.press('3')
+                expect(page.locator('.pips .off')).to_have_count(1)
+                page.wait_for_timeout(1040)
+                expect(page.locator('.pips .off')).to_have_count(1)
                 click(page,'pause')
                 click(page,'exit')
             (dest/'teacher.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))

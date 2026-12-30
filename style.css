@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=b7b9c3af5c') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=dd1d81f66f') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=790cd0dcd2') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=e8be94821a') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -791,6 +791,7 @@ body:after{opacity:.48}
 @keyframes passLand{from{transform:translateY(1.5cqw) scale(.78) rotate(-5deg)}to{transform:none}}
 @keyframes passTime{to{transform:scaleX(0)}}
 .reduced .passTicket i{display:none}
+.starStep>span>b{display:grid;place-items:center;width:6.5cqw;height:6.5cqw;border-radius:50%;color:white;background:linear-gradient(#20aae1,#147cc2);box-shadow:0 .55cqw #145389;font-size:3.9cqw;line-height:1}
 
 /* A stage and a real airmail envelope. All dimensions use the game viewport. */
 #shades:has(.cinema){background:#207bcc;padding:0;backdrop-filter:none}
