@@ -1,5 +1,5 @@
-@font-face{font-family:Post;src:url('./art/heavy.woff2?b=7d2ca34da7') format('woff2');font-weight:100 1000;font-display:swap}
-@font-face{font-family:Fun;src:url('./art/fun.woff2?b=fbd9f8823f') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Post;src:url('./art/heavy.woff2?b=b7b9c3af5c') format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Fun;src:url('./art/fun.woff2?b=dd1d81f66f') format('woff2');font-weight:100 1000;font-display:swap}
 :root{--ink:#203a58;--nut:#63392d;--butter:#fffae6;--orange:#f25840;--blue:#207cc3;--aqua:#0f867c;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -776,6 +776,21 @@ body:after{opacity:.48}
  .page-map .inner .bookLink{padding-block:.7cqw;font-size:3.7cqw}
  .page-map .inner .bookLink>img{width:6.4cqw;height:6.4cqw}
 }
+
+/* Hand the parcel across the shelves. Leave the clock, orders and tray visible. */
+.turnCurtain{position:absolute;inset:33% 0 19%;display:grid;place-items:center;z-index:6;touch-action:none;background:linear-gradient(transparent,#11325350 28%,#11325350 73%,transparent)}
+.passTicket{--deep:#913418;--stripe:#ff8338;--rim:#ffbd5a;position:relative;display:flex;align-items:center;justify-content:center;width:72cqw;gap:3cqw;height:27cqw;border-radius:6cqw 3cqw 6cqw 3cqw;border:1.1cqw solid #fff5da;box-shadow:0 0 0 .87cqw var(--deep),0 1.6cqw 0 .7cqw var(--deep),0 2.5cqw 2.4cqw #10284c66,inset 0 .9cqw #ffffff65,inset 0 -1.1cqw #0002;background:repeating-linear-gradient(-55deg,#fff1 0 3.5cqw,transparent 3.5cqw 7cqw),linear-gradient(var(--rim),var(--stripe) 73%);animation:passLand .21s cubic-bezier(.17,.78,.4,1.35) both}
+.passTicket.team1{--deep:#103e78;--stripe:#1285dc;--rim:#53d0f5}
+.passTicket .face{width:25cqw;height:25cqw;margin:-4cqw 0 0 -4cqw;transform:rotate(-10deg);filter:drop-shadow(0 .8cqw 0 var(--deep))}
+.passTicket strong{display:block;font:900 10.6cqw/1.15 Fun,Post,sans-serif;color:#fffbea;paint-order:stroke fill;-webkit-text-stroke:1.75cqw var(--deep);text-shadow:0 1.35cqw var(--deep);letter-spacing:.07em;white-space:nowrap}
+.passTicket span{margin:1.7cqw auto 0;padding:.45cqw 3.4cqw;width:max-content;display:flex;align-items:center;gap:1cqw;border-radius:8cqw;font-size:3.8cqw;line-height:1.2;color:white;background:var(--deep)}
+.passTicket span img{height:4cqw;width:4cqw}
+.passTicket i{position:absolute;bottom:-.15cqw;left:12%;width:76%;height:1.15cqw;background:#fff8a1;border-radius:4cqw;transform-origin:left;animation:passTime 1s linear both}
+.passTicket:before,.passTicket:after{content:"";position:absolute;width:6cqw;height:7.5cqw;top:-3cqw;right:3cqw;background:#fffac0;clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+.passTicket:after{width:4.5cqw;height:5.7cqw;left:3cqw;top:auto;bottom:1.2cqw}
+@keyframes passLand{from{transform:translateY(1.5cqw) scale(.78) rotate(-5deg)}to{transform:none}}
+@keyframes passTime{to{transform:scaleX(0)}}
+.reduced .passTicket i{display:none}
 
 /* A stage and a real airmail envelope. All dimensions use the game viewport. */
 #shades:has(.cinema){background:#207bcc;padding:0;backdrop-filter:none}

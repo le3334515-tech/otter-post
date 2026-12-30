@@ -368,7 +368,8 @@ with sync_playwright() as p:
             page.wait_for_function('Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0)')
             snap(page,'empty')
             for j in range(3):
-                take_guide(page)
+                if j==2:page.locator('#g10').tap()
+                else:take_guide(page)
                 page.wait_for_timeout(220)
                 dockshot(page,'fill-'+str(j))
             assert page.locator('#o0 .packed.filled').count()==2
@@ -642,7 +643,8 @@ with sync_playwright() as p:
                 click(page,'archives')
                 geometry(name)
                 assert page.locator('.level-grid button').count()==n
-                assert page.locator('.legacy').count()==(0 if stars else n-1)
+                assert page.locator('.legacy').count()==(0 if stars else n-2)
+                assert profile()['stars']['1']==3
                 click(page,'browse-missing')
                 assert page.locator('.gapEmpty').count()==1
                 click(page,'back')
@@ -654,7 +656,7 @@ with sync_playwright() as p:
             assert page.locator('.gapLevel').count()==1 and not profile()['variant']
             print('PASS legacy, all full and no-energy return to selection')
             rows={i:3 for i in range(1,212)}
-            rows.update({1:2,2:2,3:1,5:2,20:2,51:1,100:2,166:1,205:1,206:2,208:2})
+            rows.update({1:3,2:2,3:1,4:2,5:2,20:2,51:1,100:2,166:1,205:1,206:2,208:2})
             choose(212,rows)
             original=profile()
             for w,h in [(390,844),(320,480),(320,568),(360,640),(430,932),(1280,800)]:
@@ -759,19 +761,21 @@ with sync_playwright() as p:
                 assert result['height']>=34 and result['font']>=11 and not result['issue'],result
             click(page,'classic')
             phase('active')
-            expect(page.locator('#objective')).to_have_text('自动回填')
+            expect(page.locator('#objective')).to_have_text('寄完订单')
             for i in range(4):page.locator('.cargo.guide').tap()
-            phase('ready')
+            phase('active')
+            assert not page.locator('#tray img').count()
+            expect(page.locator('#goalCount')).to_have_text('1 / 4 单')
             snap(page,'learned')
             click(page,'mission')
-            expect(page.locator('.starStatus')).to_contain_text('不续关')
-            assert page.locator('.starStep.met').count()==1
+            expect(page.locator('.starStatus')).to_contain_text('首关通关')
+            expect(page.locator('.starMail')).to_contain_text('寄完 4 单')
             snap(page,'learned-detail')
             click(page,'resume')
             for i in range(8):page.locator('.cargo.guide').tap()
             page.wait_for_selector('.fullStars')
             assert page.locator('.medals .lit').count()==3
-            print('PASS guided backfill, pause and earn three stars')
+            print('PASS straight tutorial, pause and earn three stars without storage')
             load_game()
             # Play the same 54 valid moves with deliberate breaks every four shipments.
             for i,key in enumerate(proof2):
@@ -1731,6 +1735,117 @@ with sync_playwright() as p:
             assert max(pulse)>.04 and min(pulse)<.0005 and page.evaluate('meter.live===0')
             print('heartbeat only',max(pulse),min(pulse))
             print('PASS actual output, pause, resume, toggles, background, combo, loop, exit, heartbeat and rescue')
+        if scenario in ('teacher','teacher-webkit'):
+            def profile():
+                return page.evaluate("JSON.parse(localStorage.getItem('bay.post.game.v1'))")
+            def reset(fields):
+                page.evaluate("""f=>{
+                  const k='bay.post.game.v1',s=JSON.parse(localStorage.getItem(k))
+                  localStorage.setItem(k,JSON.stringify({...s,active:null,...f}))
+                }""",fields)
+                page.reload(wait_until='domcontentloaded',timeout=40000)
+                page.evaluate('document.fonts.ready')
+                fix_game_seed(page)
+            report={'version':page.evaluate("Array.from(document.scripts).find(i=>i.src.includes('app.js')).src.split('=').pop()"),'turns':[],'goods':{}}
+            click(page,'classic')
+            snap(page,'first')
+            for n in range(12):
+                assert page.locator('.cargo.guide .item').get_attribute('alt') in page.locator('.ticket img').evaluate_all("els=>els.map(e=>e.alt)")
+                page.locator('.cargo.guide').tap()
+                assert page.locator('#tray img').count()==0
+                if n<11:
+                    s=profile()['active']
+                    assert s.get('backCount',0)==0 and s['actions']==n+1
+            page.wait_for_selector('.fullStars')
+            assert profile()['stars']=={'1':3}
+            snap(page,'finished')
+            print('PASS teacher 12 guided picks, zero backfills, three stars')
+            s=profile()
+            reset(dict(level=5,cleared=4,stars={1:2,2:2,3:3,4:2}))
+            assert profile()['stars']=={'1':3,'2':2,'3':3,'4':2}
+            for k in ('coins','energy','inventory','record','matches','journey'):
+                assert s[k]==profile()[k],k
+            click(page,'archives')
+            assert page.locator('.gapLevel').count()==2
+            expect(page.locator('[data-do=play-4]')).to_contain_text('回填 1 件暂存货')
+            snap(page,'restored')
+            for level in (9,10,12,15,19,20):
+                reset(dict(level=level,cleared=level-1))
+                click(page,'classic')
+                page.wait_for_function("Array.from(document.querySelectorAll('.board img')).every(i=>i.complete&&i.naturalWidth)")
+                b=profile()['active']
+                goods=sorted(set(o['type'] for o in b['queue']+b['orders']))
+                assert not 10<=level<20 or min(goods)>=3
+                if level==10:assert {8,9,10}<=set(goods)
+                if level==15:assert {12,14,15}<=set(goods)
+                assert page.locator('.board').get_attribute('data-station')==('0' if level<20 else '1')
+                report['goods'][level]=goods
+                snap(page,'level-'+str(level))
+                click(page,'pause')
+                click(page,'exit')
+            print('PASS first star migration, fourth level storage task, early shipments, station schedule',report['goods'])
+            page.set_viewport_size({'width':320,'height':568})
+            click(page,'rush')
+            expect(page.locator('.page-rush')).to_contain_text('每单加 1 秒')
+            snap(page,'rush-menu')
+            click(page,'rushNow')
+            assert page.locator('#tray .free').count()==6
+            expect(page.locator('#lead')).to_contain_text('每单 +1 秒')
+            snap(page,'rush-six')
+            assert page.evaluate("""()=>{
+              const a=[...document.querySelectorAll('#tray .slot')].map(e=>e.getBoundingClientRect())
+              return a[0].left>=0&&a[5].right<=innerWidth&&a.every((r,i)=>r.width>36&&(!i||r.left>a[i-1].right))
+            }""")
+            click(page,'pause')
+            click(page,'exit')
+            for w,h,reduce in [(390,844,False),(320,480,True)]:
+                page.set_viewport_size({'width':w,'height':h})
+                reset(dict(settings={**profile()['settings'],'motion':not reduce}))
+                click(page,'relay')
+                click(page,'local')
+                assert page.locator('#tray .slot').count()==5
+                page.evaluate("""()=>{
+                  const cover=document.querySelector('.turnCurtain')
+                  window.rounds=[]
+                  new MutationObserver(()=>{
+                    if(!cover.hidden)rounds.push({start:performance.now(),text:cover.innerText,time:document.querySelector('#time').innerText})
+                    else if(rounds.length)Object.assign(rounds.at(-1),{ms:performance.now()-rounds.at(-1).start,clock:document.querySelector('#time').innerText})
+                  }).observe(cover,{attributes:true,attributeFilter:['hidden']})
+                }""")
+                for n,cell in enumerate("02 10 01 00 12 22 21 20 11 00 02".split()):
+                    page.locator('#g'+cell+':enabled').tap()
+                    if n not in (4,9):continue
+                    color='蓝方' if n==4 else '橙方'
+                    expect(page.locator('.passTicket strong')).to_have_text('换'+color)
+                    assert page.locator('.cargo:enabled').count()==0
+                    assert page.locator('.pips .off').count()==0
+                    if reduce:assert not page.locator('.passTicket').evaluate('e=>e.getAnimations({subtree:true}).length')
+                    assert page.evaluate("""()=>{
+                      const r=s=>document.querySelector(s).getBoundingClientRect()
+                      return r('.passTicket').top>r('#orders').bottom&&r('.passTicket').bottom<r('#tray').top&&
+                        r('.passTicket strong').right<r('.passTicket').right&&r('.passTicket .face').left>0
+                    }""")
+                    page.keyboard.press('3')
+                    page.locator('.passTicket').tap()
+                    page.wait_for_timeout(150)
+                    page.screenshot(path=dest/('change-'+str(w)+'-'+str(n)+'.png'))
+                    assert page.locator('.pips .off').count()==0
+                    page.wait_for_selector('.cargo:enabled')
+                    assert page.locator('.pips .off').count()==0
+                    assert not page.locator('.passTicket').count()
+                turns=page.evaluate('rounds')
+                print('PASS same phone',w,turns)
+                assert len(turns)==2 and all(955<=t['ms']<1550 and t['clock']==t['time'] for t in turns),turns
+                report['turns']+=turns
+                assert page.locator('.pips .off').count()==1
+                click(page,'pause')
+                click(page,'restart')
+                page.wait_for_selector('.cargo:enabled')
+                assert not page.locator('.passTicket').count()
+                click(page,'pause')
+                click(page,'exit')
+            (dest/'teacher.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+            print('PASS all four teacher adjustments')
         if scenario=='game':
             snap(page,'home')
             click(page,'classic')
@@ -1846,7 +1961,9 @@ with sync_playwright() as p:
             samples=[t.evaluate('sample') for t in pair]
             assert sum(len(s['inputs']) for s in samples)==24 and all(len(s['changes'])==24 for s in samples)
             for n in (5,10,15,20):
-                assert samples[(n//5)%2]['changes'][n-1]['live']
+                assert not samples[(n//5)%2]['changes'][n-1]['live']
+                next_touch=next(t for t in samples[(n//5)%2]['inputs'] if t['seq']==n+1)
+                assert next_touch['at']-samples[(n//5)%2]['changes'][n-1]['at']>=990
                 assert not samples[1-(n//5)%2]['changes'][n-1]['live']
             host.wait_for_timeout(600)
             track=host.evaluate('meter.recording()')
@@ -2020,10 +2137,12 @@ with sync_playwright() as p:
                   const see=()=>{
                    const step=Number(bar.querySelector('strong').innerText.match(/[0-9]+/)[0])
                    const n=(step-1)*5+bar.querySelectorAll('.pips .off').length
-                   if(!n||n<=record.changes.length)return
+                   if(!n)return
                    const live=!!sheet.querySelector('.cargo:enabled')&&!sheet.closest('[inert]')
                    const when=epoch()
-                   while(n>record.changes.length)record.changes.push({when,live,batched:n>record.changes.length+1})
+                   const shield=!!document.querySelector('.turnCurtain:not([hidden]) .passTicket')
+                   if(n===record.changes.length&&live&&!record.changes[n-1].live)record.changes[n-1].unlock??=when
+                   while(n>record.changes.length)record.changes.push({when,live,shield,batched:n>record.changes.length+1})
                   }
                   const a=new MutationObserver(see)
                   a.observe(bar,{subtree:true,childList:true,characterData:true,attributes:true})
@@ -2125,7 +2244,10 @@ with sync_playwright() as p:
                             sample['toDirectEvent']=round(when-touch['at'],3)
                             sample['peerUpdate']=round(z['when']-when,3)
                         if n%5==0 and n<len(route.split()):
-                            assert z['live'] and not a['live'],(sample,z,a)
+                            assert not z['live'] and not a['live'] and z['shield'] and a['shield'],(sample,z,a)
+                            assert 'unlock' in z and 'unlock' not in a,(sample,z,a)
+                            sample['hold']=round(z['unlock']-z['when'],3)
+                            assert 950<=sample['hold']<1800,(sample,z)
                             sample['handoff']=sample['peer']
                         play.append(sample)
                     swaps+=data['replacements']
@@ -2147,6 +2269,7 @@ with sync_playwright() as p:
             print('PASS one go cue and BGM per round after countdown on both peers across three relay stages')
             report['directArrival']=pct([e['toDirectEvent'] for e in play if 'toDirectEvent' in e])
             report['frameIntervals']=pct(rAF)
+            report['holdMS']=pct([e['hold'] for e in play if 'hold' in e])
             report['freezeCount']=len(paused)
             report['freezeMS']=pct(paused)
             print('Measured time',report['directArrival'],report['frameIntervals'],len(paused),report['freezeMS'])
@@ -2157,8 +2280,8 @@ with sync_playwright() as p:
             assert min(x['peer'] for x in play)>=-2
             if 'handoff-loss' in scenario:assert report['drops']>=20
             if 'artloss' in scenario:assert report['drops']==0 and len(blocked_assets)==7
-            if 'slow' in scenario:assert report['drops']>=20 and len(paused)==20 and min(paused)>265,paused
-            if scenario=='handoff':assert len(paused)==20,paused
+            if 'slow' in scenario:assert report['drops']>=20 and len(paused)==20 and min(paused)>1265,paused
+            if scenario=='handoff':assert len(paused)==20 and min(paused)>=1000,paused
             if 'broker' in scenario:assert report['directPicks']==report['directMessages']==0
             if 'cut' in scenario:assert 0<report['directPicks']<75 and report['directMessages']>0
             if scenario=='handoff':assert report['directPicks']>=72 and report['directMessages']>0
@@ -2247,7 +2370,8 @@ with sync_playwright() as p:
         if scenario=='rewards':
             click(page,'classic')
             for i in range(12):
-                page.locator('.cargo.guide').first.tap()
+                if i==2:page.locator('#g10').tap()
+                else:page.locator('.cargo.guide').first.tap()
                 if i==2:
                     snap(page,'stored')
                     assert page.locator('#tray img').count()==1
@@ -2536,7 +2660,7 @@ with sync_playwright() as p:
             for i in range(4):
                 page.locator('.cargo.guide').first.tap()
                 assert local_state()['active']['actions']==i+1
-                if i==2:assert page.locator('#tray img').count()==1
+                if i==2:assert page.locator('#tray img').count()==0 and local_state()['active']['done']==1
             assert not page.locator('#tray img').count()
             click(page,'pause')
             click(page,'exit')
@@ -2589,6 +2713,7 @@ with sync_playwright() as p:
                 assert frozen==clock,(wave,clock,frozen)
                 click(page,'resume')
             assert '校园' in page.locator('.location small').inner_text()
+            assert page.locator('#tray .slot').count()==6
             print('PASS 63 rush taps, preserved totals, reset combo, transition to school and pause')
             click(page,'pause')
             click(page,'exit')
