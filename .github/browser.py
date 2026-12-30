@@ -275,6 +275,44 @@ with sync_playwright() as p:
             press('local')
             assert pose('.actor')=='pilot'
             print('PASS full limits, failed storage, reduced motion, direct shop link and team uniforms')
+            # A direct shop link is often opened beside a paused game. The
+            # next pick must not restore the old wallet or reset the shelf.
+            load_state(level=10,cleared=9,active=None,coins=800,inventory=[0]*4,energy=4,
+                       wardrobe={'owned':['pilot'],'wearing':'pilot'})
+            press('classic')
+            page.locator('.cargo:enabled').first.tap()
+            press('pause')
+            at_pause=vault()['active']
+            other_store=page.context.new_page()
+            other_store.on('pageerror',lambda e:errors.append(str(e)[:180]))
+            other_store.goto(url+'#shop',wait_until='domcontentloaded',timeout=40000)
+            other_store.wait_for_selector('.page-shop')
+            for key in ('inspect-citrus','sale','checkout','shelf-stock','inspect-parcel','sale','checkout',
+                        'inspect-heart','sale','checkout'):
+                click(other_store,key)
+            expect(other_store.locator('.shopCoins')).to_have_text('370')
+            expect(page.locator('[data-do="prop-0"] b')).to_have_text('1')
+            assert vault()['active']==at_pause and vault()['coins']==370
+            other_store.close()
+            press('resume')
+            expect(page.locator('.actor .otter').first).to_have_attribute('data-look','citrus')
+            assert vault()['active']==at_pause
+            page.locator('.cargo:enabled').first.tap()
+            assert vault()['active']['seq']==at_pause['seq']+1
+            press('prop-0')
+            expect(page.locator('.page-prop')).to_contain_text('库存 1 件')
+            press('use-0')
+            press('pause')
+            press('exit')
+            page.reload(wait_until='domcontentloaded')
+            page.wait_for_selector('.shopEntry')
+            again=vault()
+            assert pose('.rider.first')=='citrus' and again['wardrobe']['wearing']=='citrus'
+            assert again['energy']==5 and again['coins']==370 and again['inventory']==[0,1,1,1]
+            assert again['active']['seed']==at_pause['seed'] and len(again['active']['tray'])==6
+            report['twoTabs']={'coins':again['coins'],'inventory':again['inventory'],'energy':again['energy'],
+                               'wearing':again['wardrobe']['wearing'],'sameShelf':True}
+            print('PASS paused game, separate shop tab, another pick, inventory use and refresh')
             report['problems']=[v for v in sizes if v['issue'] or v['scroll']>2]
             (dest/'shop.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
             assert not report['problems'],report['problems'][:3]
